@@ -1298,6 +1298,24 @@ jobs:
           fi
 
       ######################################################################
+      # Sync updated manifest into the staged build copy
+      ######################################################################
+
+      - name: Sync manifest into build environment
+        if: inputs.build_environment != 'local'
+        env:
+          BUILD_ROOT: ${{ steps.build_root.outputs.build_root }}
+          WORLD: ${{ steps.world.outputs.world }}
+          MANIFEST_PATH: ${{ steps.manifest.outputs.manifest_path }}
+        run: |
+          DESTINATION="$BUILD_ROOT/worlds/$WORLD/archipelago.json"
+
+          cp "$MANIFEST_PATH" "$DESTINATION"
+
+          echo "Synced $MANIFEST_PATH -> $DESTINATION"
+          cat "$DESTINATION"
+
+      ######################################################################
       # Generate player templates
       ######################################################################
 
