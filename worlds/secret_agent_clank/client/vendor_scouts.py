@@ -22,10 +22,6 @@ class VendorReward:
     flags: int
 
     @property
-    def progression(self):
-        return bool(self.flags & 1)
-
-    @property
     def description(self):
         return f"{self.item_name}\nFor {self.recipient_name}"
 

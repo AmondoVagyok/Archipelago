@@ -17,12 +17,14 @@ class SecretAgentClankSettings(settings.Group):
                 if EXECUTABLE not in ISOImage(stream).files:
                     raise ValueError("Not the USA (SCUS-97623) Secret Agent Clank disc")
 
-    class ISOStart(str):
-        """
-        Set this to false to never boot the patched ISO after opening a .apsac,
-        true to open it with the operating system's default program,
-        or a path to the program to open it with (such as pcsx2-qt.exe).
-        """
+    class PCSX2Path(settings.UserFilePath):
+        """PCSX2 (pcsx2-qt.exe), used to boot the patched ISO. The client asks for it the first time."""
+        description = "PCSX2 (pcsx2-qt)"
+        is_exe = True
+
+    class ISOStart(settings.Bool):
+        """Boot the patched ISO in PCSX2 after opening a .apsac. Set to false to boot it yourself."""
 
     iso_file: ISOFile = ISOFile("Secret Agent Clank (USA) (En,Fr,De,Es,It).iso")
-    iso_start: ISOStart | bool = False
+    pcsx2_path: PCSX2Path = PCSX2Path("pcsx2-qt")
+    iso_start: ISOStart | bool = True

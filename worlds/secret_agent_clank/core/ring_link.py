@@ -1,11 +1,9 @@
 from collections.abc import Callable
 
-from ..constants import RingLinkBehaviorOptions
+from ..constants import RING_LINK_BASE_DEFAULT, RING_LINK_BASE_MAX, RING_LINK_BASE_MIN, RingLinkBehaviorOptions
 from .address_maps import BOLTS_ADDRESS
 from .bolt_rewards import MAX_BOLTS
 
-# Shop items cost ~20,000 base bolts, about one level's worth of rings in a ring-based game.
-BASE_BOLTS_PER_RING = 100
 # Challenge Mode shop items cost ~400,000, so a typical purchase is the same number of rings in every tier.
 CHALLENGE_MODE_SCALE = (1, 20, 20)
 
@@ -17,6 +15,7 @@ class RingLink:
         self.share_items = False
         self.share_traps = False
         self.bolt_multiplier = 1
+        self.base = RING_LINK_BASE_DEFAULT
         self.last: int | None = None
         self.unshared = 0
         self.remainder = 0
@@ -24,13 +23,17 @@ class RingLink:
     @property
     def bolts_per_ring(self) -> int:
         # Earned bolts are multiplied, so a ring stands for the same play at any multiplier.
-        return BASE_BOLTS_PER_RING * self.bolt_multiplier * CHALLENGE_MODE_SCALE[self.challenge_mode()]
+        return self.base * self.bolt_multiplier * CHALLENGE_MODE_SCALE[self.challenge_mode()]
 
-    def configure(self, behavior: int, bolt_multiplier: int) -> None:
+    def configure(self, behavior: int, bolt_multiplier: int, base: int = RING_LINK_BASE_DEFAULT) -> None:
         self.share_items = behavior in (RingLinkBehaviorOptions.ITEMS, RingLinkBehaviorOptions.ITEMS_AND_TRAPS)
         self.share_traps = behavior == RingLinkBehaviorOptions.ITEMS_AND_TRAPS
         self.bolt_multiplier = max(1, bolt_multiplier)
+        self.set_base(base)
         self.remainder = 0
+
+    def set_base(self, base: int) -> None:
+        self.base = max(RING_LINK_BASE_MIN, min(RING_LINK_BASE_MAX, base))
 
     def record(self, kind: str, change: int) -> None:
         """Note a bolt change the game didn't make, so it's only shared when the behavior allows it."""

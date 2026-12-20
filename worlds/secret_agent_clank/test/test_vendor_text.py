@@ -13,7 +13,7 @@ class VendorTextTests(unittest.TestCase):
         self.assertNotIn(b"\x90", data)
 
     def test_progression_color_prefix_and_white_reset(self):
-        orange = VendorTextLayout._text("Reward", 96, colour=SacColours.ORANGE)
+        purple = VendorTextLayout._text("Reward", 96, colour=SacColours.PURPLE)
         white = VendorTextLayout._text("Reward", 96, colour=SacColours.WHITE)
-        self.assertTrue(orange.startswith(SacColours.ORANGE.wrap("Reward") + b"\0"))
+        self.assertTrue(purple.startswith(SacColours.PURPLE.wrap("Reward") + b"\0"))
         self.assertTrue(white.startswith(SacColours.WHITE.wrap("Reward") + b"\0"))

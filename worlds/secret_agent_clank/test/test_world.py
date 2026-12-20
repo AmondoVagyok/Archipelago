@@ -18,8 +18,7 @@ from ..constants import (
     SACRatchetWrenchWeapons,
 )
 from ..constants.operatives import OPTIONAL_OPERATIVES
-from ..constants.ratchet_challenges import SACRatchetChallengeLocations
-from ..constants.ratchet_challenges import TREEHOUSE_CHALLENGES
+from ..constants.ratchet_challenges import TREEHOUSE_CHALLENGES, SACRatchetChallengeLocations
 from ..constants.weapon_mods import SACWeaponMods
 from ..locations import ALIEN_CODE_LOCATIONS, ALL_ALIEN_CODES_EVENT, KEYCARD_LOCATIONS
 from ..options import Operatives, SecretAgentClankOptions, enabled_operatives

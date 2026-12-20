@@ -23,7 +23,6 @@ class Skins:
         self.flags = GlobalFlags(pine)
         self.selected = {}
         self.config_address = self.actor_path = None
-        self.variant = b"Klunk"
 
     def configure(self, data):
         selected = {}
@@ -34,10 +33,8 @@ class Skins:
             if value != 0 and value not in skins.values():
                 raise ValueError(f"Invalid {character} skin: {value}")
             selected[character] = value
-        # Both experimental models load through menu slot 7. The actor path's
-        # folder ("Klunk" or "Agent") picks which injected model it reads.
-        self.variant = b"Agent" if selected["ratchet"] == RatchetSkinOptions.STANDARD_RATCHET else b"Klunk"
-        if selected["ratchet"] in (RatchetSkinOptions.STANDARD_RATCHET, RatchetSkinOptions.ROBO_RATCHET):
+        # Robo-Ratchet loads through menu slot 7.
+        if selected["ratchet"] == RatchetSkinOptions.ROBO_RATCHET:
             selected["ratchet"] = UNSUPPORTED_RATCHET_SKIN
         self.selected = selected
 
@@ -70,7 +67,7 @@ class Skins:
         if original != packed([0x27BDFFF0, 0x2483FFFE, 0xFFB00000, 0x2C620012]):
             raise RuntimeError("Native skin unlock predicate changed")
         # Menu slot 7 (Robo-Ratchet) has no model on the retail disc. It unlocks only
-        # when the seed picks one of the actors the patcher adds.
+        # when the seed picks Robo-Ratchet, which uses the actor the patcher adds.
         load = require(symbols, "HEROSKIN_LoadSelectedSpecilaSkin__Fv")
         loader = struct.unpack("<11I", self.pine.read_bytes(load + 0x0C, 44))
         low = loader[3] & 0xFFFF
@@ -145,8 +142,6 @@ class Skins:
             choices = [self.selected.get(character, 0) for character in SKINS_BY_CHARACTER]
             choices.append(QWARK_GIANT_SKINS.get(self.selected.get("qwark", 0), 0))
             blocks.append((self.config_address, bytes(choices)))
-        if self.actor_path is not None:
-            blocks.append((self.actor_path, self.variant))
         return blocks
 
     def sync_config(self):

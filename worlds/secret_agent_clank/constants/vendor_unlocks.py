@@ -48,10 +48,8 @@ VENDOR_REQUIREMENT_ITEMS: dict[str, tuple[str, ...]] = {
 
 # Extra items needed to open the shop in that case's level. All stock is
 # shared, so Ratchet's stock shows in any open shop without his PDA.
-VENDOR_SHOP_ITEMS: dict[str, tuple[str, ...]] = {
-    case: (R.RATCHETPDA,) for case in (
-        C.MAX_SECURITY_CELLS, C.THE_MESS_HALL, C.THE_EXERCISE_YARD, C.THE_SHOWERS, C.PRISON_BREAKOUT)
-}
+VENDOR_SHOP_ITEMS: dict[str, tuple[str, ...]] = dict.fromkeys(
+    (C.MAX_SECURITY_CELLS, C.THE_MESS_HALL, C.THE_EXERCISE_YARD, C.THE_SHOWERS, C.PRISON_BREAKOUT), (R.RATCHETPDA,))
 
 
 def vendor_unlocked_cases(owned_cases, received_names) -> frozenset[str]:

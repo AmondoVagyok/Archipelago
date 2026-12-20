@@ -71,6 +71,7 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
         self._ring_link_outgoing = 0
         self._ring_link_pending = 0
         self._ring_link_sent_at = 0.0
+        self._load_ring_link_base()
         self._trap_link_enabled = False
         self._trap_link_pending: list[str] = []
         self._processed_trap_count: int | None = None
@@ -232,7 +233,7 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
                     for index in range(self._notification_count, len(received_names)):
                         item = self.items_received[index]
                         sender = self.player_names.get(item.player, f"Player {item.player}")
-                        notifications.append((received_names[index], sender, bool(item.flags & 4)))
+                        notifications.append((received_names[index], sender, item.flags))
                 await self._worker.request("items", (
                     {"ratchet": ratchet, "clank": clank, "received_names": received_names}, notifications))
                 if self._notification_count is not None or received_names:
@@ -359,6 +360,7 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
             else:
                 self.tags.discard("DeathLink")
             self._enable_ring_link(bool(self.slot_data.get("ring_link", False)))
+            self._load_ring_link_base()
             self._enable_trap_link(bool(self.slot_data.get("trap_link", False)))
             async_start(self._send_tags(old_tags))
             allowed = {name for name, lid in self._location_name_to_id.items() if lid in self.server_locations}
@@ -392,7 +394,7 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
             return
         name = self.item_names.lookup_in_slot(item.item, receiver)
         player = self.player_names.get(receiver, f"Player {receiver}")
-        async_start(self._worker.request("sent", (name, player, bool(item.flags & 4))))
+        async_start(self._worker.request("sent", (name, player, item.flags)))
 
     def _resync_from_ap(self) -> None:
         checked = self._checked_location_names()

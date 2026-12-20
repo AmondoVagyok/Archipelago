@@ -3,6 +3,8 @@ import time
 from CommonClient import logger
 from Utils import async_start
 
+from ..constants import RING_LINK_BASE_DEFAULT
+
 RING_LINK_TAG = "RingLink"
 SEND_INTERVAL = 0.5
 
@@ -12,6 +14,15 @@ class RingLinkMixin:
         old_tags = set(self.tags)
         self._enable_ring_link(enabled)
         await self._send_tags(old_tags)
+
+    async def _set_ring_link_base(self, base: int) -> None:
+        self._ring_link_base = base
+        self.slot_data["ring_link_base"] = base
+        await self._worker.request("ring_link_base", base)
+        logger.info(f"[SAC] Ring Link base set to {base} bolts per ring.")
+
+    def _load_ring_link_base(self) -> None:
+        self._ring_link_base = int(self.slot_data.get("ring_link_base", RING_LINK_BASE_DEFAULT))
 
     def _enable_ring_link(self, enabled: bool) -> None:
         self._ring_link_enabled = enabled

@@ -2,6 +2,11 @@ from enum import IntEnum
 
 COLOUR_ESCAPE = 0x90
 
+# NetworkItem.flags bits.
+PROGRESSION_FLAG = 0b001
+USEFUL_FLAG = 0b010
+TRAP_FLAG = 0b100
+
 
 class SacColours(IntEnum):
     """IDs for the game's 0x90 text colour escape, from HUD_gFontColorEntry. The game rewrites
@@ -24,3 +29,14 @@ class SacColours(IntEnum):
         """`text` in this colour, then back to white."""
         body = text.encode("ascii") if isinstance(text, str) else text
         return self.code + body + SacColours.WHITE.code
+
+
+def item_colour(flags: int) -> SacColours:
+    """Colour for an item name by its classification flags."""
+    if flags & TRAP_FLAG:
+        return SacColours.RED
+    if flags & PROGRESSION_FLAG:
+        return SacColours.PURPLE
+    if flags & USEFUL_FLAG:
+        return SacColours.BLUE
+    return SacColours.WHITE

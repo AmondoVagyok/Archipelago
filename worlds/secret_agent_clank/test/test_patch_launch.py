@@ -60,3 +60,28 @@ class TestPatchLaunch(unittest.TestCase):
         self.assertEqual(second, other.with_name(first.name))
         self.assertEqual(source.call_count, 2)
         self.assertEqual(first.read_bytes(), second.read_bytes())
+
+
+class StartGameTests(unittest.TestCase):
+    def start(self, iso_start=True, pcsx2="C:/PCSX2/pcsx2-qt.exe", popen=None):
+        options = mock.Mock(iso_start=iso_start)
+        if isinstance(pcsx2, BaseException):
+            type(options).pcsx2_path = mock.PropertyMock(side_effect=pcsx2)
+        else:
+            options.pcsx2_path = pcsx2
+        settings = mock.Mock(secret_agent_clank_options=options)
+        popen = popen or mock.Mock()
+        with mock.patch.object(launch, "get_settings", return_value=settings), \
+                mock.patch.object(launch.subprocess, "Popen", popen):
+            launch.start_game(Path("game.iso"))
+        return popen
+
+    def test_boots_the_iso_with_the_saved_pcsx2(self):
+        self.start().assert_called_once_with(["C:/PCSX2/pcsx2-qt.exe", "game.iso"])
+
+    def test_iso_start_off_never_asks_for_pcsx2(self):
+        self.start(iso_start=False, pcsx2=AssertionError("asked for PCSX2")).assert_not_called()
+
+    def test_cancelled_prompt_or_broken_program_only_logs(self):
+        self.start(pcsx2=FileNotFoundError()).assert_not_called()
+        self.start(popen=mock.Mock(side_effect=OSError("missing"))).assert_called_once()

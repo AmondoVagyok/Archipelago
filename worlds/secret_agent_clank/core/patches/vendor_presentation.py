@@ -1,7 +1,7 @@
 import hashlib
 import struct
 
-from ...constants import SacColours
+from ...constants import item_colour
 from ..batch_io import read_blocks, write_blocks
 from ..notifications import ItemNotifications
 from ..symbols import require
@@ -101,8 +101,7 @@ class VendorPresentation(PatchSet):
         # Clear the pointer first so the game never draws a half-written entry.
         writes = [(self.mailbox, packed([0]))]
         if reward is not None:
-            text = VendorTextLayout._text(reward.item_name, 88,
-                                           SacColours.ORANGE if reward.progression else SacColours.WHITE)
+            text = VendorTextLayout._text(reward.item_name, 88, item_colour(reward.flags))
             text += VendorTextLayout._text("For " + reward.recipient_name + "\nArchipelago reward", 152)
             writes += [(self.mailbox + 4, struct.pack("<3I", row.node_type, row.weapon_id, row.mod_id) + text),
                        (self.mailbox, packed([pointer]))]

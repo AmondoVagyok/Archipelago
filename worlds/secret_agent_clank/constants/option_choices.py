@@ -25,7 +25,6 @@ class RatchetSkinOptions:
     KUNG_FU_RATCHET = 8
     ZOMBIE_RATCHET = 9
     DAN = 10
-    STANDARD_RATCHET = 26
     ROBO_RATCHET = 27
 
 
@@ -50,12 +49,18 @@ class SkillPointsOptions:
     EASY = 1
     NORMAL = 2
     HARD = 3
+    PICK_AND_MIX = 4
 
 
 @dataclass(frozen=True)
 class InfobotsOptions:
     CASES = 1
     PROGRESSIVE_PLANET = 2
+
+
+RING_LINK_BASE_MIN = 100
+RING_LINK_BASE_MAX = 10_000
+RING_LINK_BASE_DEFAULT = 1000
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 import struct
 from collections import deque
 
-from ..constants import SacColours
+from ..constants import SacColours, item_colour
 from .batch_io import write_blocks
 
 
@@ -10,18 +10,17 @@ def _clean(value, limit):
     return (value[:limit - 3] + "...") if len(value) > limit else value
 
 
-def _item_text(verb, item, preposition, player, trap):
-    colour = SacColours.RED if trap else SacColours.PURPLE
-    return (verb + b" " + colour.wrap(_clean(item, 45)) + b"\n"
+def _item_text(verb, item, preposition, player, flags):
+    return (verb + b" " + item_colour(flags).wrap(_clean(item, 45)) + b"\n"
             + preposition + b" " + SacColours.GREEN.wrap(_clean(player, 30)) + b"\0")
 
 
-def receipt_text(item, sender, trap=False):
-    return _item_text(b"Received", item, b"from", sender, trap)
+def receipt_text(item, sender, flags=0):
+    return _item_text(b"Received", item, b"from", sender, flags)
 
 
-def sent_text(item, receiver, trap=False):
-    return _item_text(b"Sent", item, b"to", receiver, trap)
+def sent_text(item, receiver, flags=0):
+    return _item_text(b"Sent", item, b"to", receiver, flags)
 
 
 def death_text(source, cause):
@@ -39,11 +38,11 @@ class ItemNotifications:
         self.queue = deque()
         self.binding = None
 
-    def enqueue(self, item, sender, trap=False):
-        self.queue.append(receipt_text(item, sender, trap))
+    def enqueue(self, item, sender, flags=0):
+        self.queue.append(receipt_text(item, sender, flags))
 
-    def enqueue_sent(self, item, receiver, trap=False):
-        self.queue.append(sent_text(item, receiver, trap))
+    def enqueue_sent(self, item, receiver, flags=0):
+        self.queue.append(sent_text(item, receiver, flags))
 
     def enqueue_death(self, source, cause):
         self.queue.append(death_text(source, cause))

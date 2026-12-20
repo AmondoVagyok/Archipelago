@@ -11,6 +11,7 @@ from .constants import (
     CASES_BY_OPERATIVE,
     EQUIPMENT_INTERNAL_TO_DISPLAY,
     KEYCARD_ITEMS,
+    SKILL_POINT_NAME_TO_LOCATION,
     TITAN_LOCATIONS,
     VENDOR_CASES,
     VENDOR_WEAPONS,
@@ -18,6 +19,7 @@ from .constants import (
     SACCases,
     SACClankGadgets,
     SACOperatives,
+    SkillPointsOptions,
     enabled_mods,
     vendor_location_name,
 )
@@ -42,11 +44,26 @@ from .rules import VENDOR_REQUIREMENTS, CaseAccessRule, disabled_operatives
 if TYPE_CHECKING:
     from .world import SecretAgentClankWorld
 
+def _picked_skill_points(world) -> list[str]:
+    player_name = world.multiworld.player_name[world.player]
+    picked = sorted(SKILL_POINT_NAME_TO_LOCATION[name] for name in world.options.pick_and_mix_skill_points.value)
+    if not picked:
+        raise OptionError(f"{player_name}: Skill Points is Pick and Mix, but no skill points are picked.")
+    unavailable = [name for name in picked if not SKILL_POINT_LOCATIONS[name].available(world.options)]
+    if unavailable:
+        raise OptionError(f"{player_name}: Pick and Mix Skill Points includes {', '.join(unavailable)}, "
+                          "which require disabled operatives.")
+    return picked
+
+
 def select_skill_points(world):
-    eligible = sorted(name for name, definition in SKILL_POINT_LOCATIONS.items()
-                      if definition.available(world.options))
     if world.using_ut and "selected_skill_points" in world.passthrough:
         return frozenset(world.passthrough["selected_skill_points"])
+    if world.options.skill_points == SkillPointsOptions.PICK_AND_MIX:
+        eligible = _picked_skill_points(world)
+    else:
+        eligible = sorted(name for name, definition in SKILL_POINT_LOCATIONS.items()
+                          if definition.available(world.options))
     if not world.options.skill_points or not world.options.random_skill_points:
         return frozenset(eligible)
     count = world.options.skill_point_count.value

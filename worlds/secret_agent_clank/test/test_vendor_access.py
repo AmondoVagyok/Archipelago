@@ -54,7 +54,8 @@ def setup_vendor_world(world_type, options=None):
 
 class VendorAccessTests(unittest.TestCase):
     def test_ratchet_stock_sells_in_any_open_shop(self):
-        options = {"operatives": {"Ratchet": 1}, "goal": "ratchet_prison_escape", "nanotech_checks": False, "ng_plus": 1}
+        options = {"operatives": {"Ratchet": 1}, "goal": "ratchet_prison_escape",
+                   "nanotech_checks": False, "ng_plus": 1}
         clank_shops_closed = {case: False_() for case, rule in vendor_access.VENDOR_REQUIREMENTS.items()
                               if CASE_NAME_TO_CASE[case].operative != "Ratchet"}
         for mode in ("cases", "progressive_planet"):

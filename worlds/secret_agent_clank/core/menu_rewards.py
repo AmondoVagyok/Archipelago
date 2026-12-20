@@ -5,6 +5,7 @@ from ..constants import (
     STEALTH_MAX_PER_CASE,
     SACCases,
     SacColours,
+    item_colour,
     stealth_location_name,
 )
 from ..locations import CASE_REGIONS, LOCATION_NAME_TO_ID, TREEHOUSE_LOCATIONS, SACLocationType
@@ -56,6 +57,10 @@ _GROUPS = (
 )
 _GROUP_BY_TYPE = {kind: label for label, kinds in _GROUPS for kind in kinds}
 _LINE_WIDTH = 68
+
+
+def _ascii(text):
+    return bytes(ord(c) if 32 <= ord(c) < 127 else 63 for c in text)
 
 
 def _group_colour(group, reachable):
@@ -140,9 +145,9 @@ class MenuRewards:
             name = CHALLENGES[selected]
             reward = scouts.rewards.get(LOCATION_NAME_TO_ID[name])
             if reward and name in allowed:
-                status = "Checked" if name in checked else "Reward"
-                text = f"{status}: {reward.item_name}\nFor {reward.recipient_name}"
-                data = bytes(ord(c) if c == "\n" or 32 <= ord(c) < 127 else 63 for c in text)
+                status = b"Checked: " if name in checked else b"Reward: "
+                data = (status + item_colour(reward.flags).wrap(_ascii(reward.item_name))
+                        + b"\nFor " + _ascii(reward.recipient_name))
                 description = True
         key = (data, pointer)
         if not data:

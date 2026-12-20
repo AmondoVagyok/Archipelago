@@ -4,7 +4,13 @@ import traceback
 
 from rule_builder.rules import False_
 
-from ..constants import CASE_ID_TO_CASE, GoalOptions, MissionsOptions, RingLinkBehaviorOptions
+from ..constants import (
+    CASE_ID_TO_CASE,
+    RING_LINK_BASE_DEFAULT,
+    GoalOptions,
+    MissionsOptions,
+    RingLinkBehaviorOptions,
+)
 from ..core import Core
 from ..core.patches.identity import WrongPatchedGame
 from ..locations import LOCATION_NAME_TO_ID
@@ -204,7 +210,8 @@ class GameRuntime:
             w.progression.configure(data)
             w.location_hooks.omni_mode = int(data.get("omni_key", 0))
             w.ring_link.configure(int(data.get("ring_link_behavior", RingLinkBehaviorOptions.ITEMS)),
-                                  int(data.get("bolt_multiplier", 1)))
+                                  int(data.get("bolt_multiplier", 1)),
+                                  int(data.get("ring_link_base", RING_LINK_BASE_DEFAULT)))
             w.vendor_logic = VendorLogic(data["vendor_rules"]) if "vendor_rules" in data else None
             w.native_runtime.available_vendor_locations = frozenset() if w.vendor_logic is not None else None
             w.keycards.hunt.enabled = bool(data.get("keycard_hunt", False))
@@ -246,6 +253,9 @@ class GameRuntime:
             return w.activate_effect(payload) if self.connected else False
         elif command == "ring_link":
             return w.receive_ring_link(payload) if self.connected else False
+        elif command == "ring_link_base":
+            w.ring_link.set_base(payload)
+            return w.ring_link.base
         elif command == "reset_traps":
             return w.reset_traps() if self.connected else False
         elif command == "death":

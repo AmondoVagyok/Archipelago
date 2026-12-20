@@ -15,6 +15,7 @@ from ..constants import (
     SKIN_OWNED_OFFSET,
     SKIN_SAVE_OFFSET,
 )
+from ..constants.option_choices import RatchetSkinOptions
 from ..core import RuntimeSymbols, Skins
 from ..core.patches import packed
 from ..core.patches.bindings import decode_binding
@@ -108,7 +109,8 @@ class SkinTests(unittest.TestCase):
                 p, skins = self.fixture()
                 skins.configure({f"{character}_skin": value})
                 skins.sync()
-                self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET + offset), 7 if value in (26, 27) else value)
+                expected = 7 if value == RatchetSkinOptions.ROBO_RATCHET else value
+                self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET + offset), expected)
                 if character == "qwark":
                     self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET + 0x9C), value + 4)
 
@@ -125,18 +127,15 @@ class SkinTests(unittest.TestCase):
                 self.assertEqual(actor, archive.read(info))
                 self.assertEqual(actor[:4], b"FORM")
 
-    def test_experimental_choices(self):
-        for name, folder in (("standard_ratchet", b"Agent"), ("robo_ratchet", b"Klunk")):
-            p, skins = self.fixture()
-            skins.actor_path = 0x120000
-            skins.configure({"ratchet_skin": RatchetSkin.from_any(name).value})
-            skins.sync()
-            skins.sync()
-            self.assertEqual(p.read_bytes(0x120000, 5), folder)
-            self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 7)
-            skins.configure({})
-            skins.sync()
-            self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 1)
+    def test_robo_ratchet_uses_menu_slot_seven(self):
+        p, skins = self.fixture()
+        skins.configure({"ratchet_skin": RatchetSkin.from_any("robo_ratchet").value})
+        skins.sync()
+        skins.sync()
+        self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 7)
+        skins.configure({})
+        skins.sync()
+        self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 1)
 
     @unittest.skipUnless(os.getenv("SAC_TEST_ISO") and os.getenv("SAC_TEST_BUILD"), "Requires local build")
     def test_compiled_cosmetics(self):

@@ -45,7 +45,8 @@ def _remap(mesh, source, target, vertex_base=0):
     # MPAL maps the mesh's local blend indices to skeleton indices. Only
     # referenced bones need a match (standard Ratchet has two unused nodes).
     def submesh(data):
-        for tag, payload in _chunks(data):
+        for tag, chunk in _chunks(data):
+            payload = chunk
             if tag == b"MPAL":
                 ids = struct.unpack("<64H", payload)
                 payload = struct.pack("<64H", *(target.index(source[i]) if i != 65535 else i for i in ids))

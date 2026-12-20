@@ -45,6 +45,9 @@ from .native_functions import DebugDrawFunctions, NativeFunctions
 from .native_modules import CASE_MODULES
 from .operatives import ALL_OPERATIVES, OPTIONAL_OPERATIVES, SACOperatives
 from .option_choices import (
+    RING_LINK_BASE_DEFAULT,
+    RING_LINK_BASE_MAX,
+    RING_LINK_BASE_MIN,
     ClankSkinOptions,
     GoalOptions,
     InfobotsOptions,
@@ -81,6 +84,7 @@ from .skill_point_requirements import (
     HARD_SKILL_POINTS,
     NORMAL_SKILL_POINTS,
     SKILL_POINT_DIFFICULTY,
+    SKILL_POINT_NAME_TO_LOCATION,
 )
 from .skillpoints import SKILL_POINT_FLAGS, SACSkillPointLocations
 from .skins import (
@@ -98,7 +102,7 @@ from .skins import (
 )
 from .special_challenges import SPECIAL_CHALLENGE_FLAGS, SACSpecialChallengeLocations
 from .stealth import STEALTH_CASES, STEALTH_MAX_PER_CASE, stealth_check_count, stealth_location_name
-from .text_colours import SacColours
+from .text_colours import SacColours, item_colour
 from .titanium_bolts import SACTitaniumBoltLocations
 from .types import EventFlag
 from .vendor import (
@@ -213,8 +217,12 @@ __all__ = [
     "RATCHET_SKINS",
     "RATCHET_START_NANOTECH",
     "RATCHET_WEAPONS",
+    "RING_LINK_BASE_DEFAULT",
+    "RING_LINK_BASE_MAX",
+    "RING_LINK_BASE_MIN",
     "SKILL_POINT_DIFFICULTY",
     "SKILL_POINT_FLAGS",
+    "SKILL_POINT_NAME_TO_LOCATION",
     "SKINS_BY_CHARACTER",
     "SKIN_CHARACTER_STRIDE",
     "SKIN_OWNED_OFFSET",
@@ -294,6 +302,7 @@ __all__ = [
     "checked_levels",
     "enabled_challenge_mods",
     "enabled_mods",
+    "item_colour",
     "level_location_name",
     "max_level",
     "nanotech_levels",

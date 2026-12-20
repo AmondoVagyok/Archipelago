@@ -17,6 +17,10 @@ from Options import (
 from .constants import (
     ALL_TRAPS,
     OPTIONAL_OPERATIVES,
+    RING_LINK_BASE_DEFAULT,
+    RING_LINK_BASE_MAX,
+    RING_LINK_BASE_MIN,
+    SKILL_POINT_NAME_TO_LOCATION,
     STEALTH_MAX_PER_CASE,
     TRAP_DURATIONS,
     ClankSkinOptions,
@@ -53,9 +57,7 @@ class ClankSkin(Choice):
 
 class RatchetSkin(Choice):
     """Ratchet's cosmetic skin. In-game keeps your selection in the game's Skins menu.
-    Standard Ratchet and Robo-Ratchet are experimental models that share
-    the Robo-Ratchet menu entry. The chosen skin is the initial default.
-    Later in-game selections are preserved.
+    The chosen skin is the initial default. Later in-game selections are preserved.
     """
     display_name = "Ratchet Skin"
     option_in_game = RatchetSkinOptions.IN_GAME
@@ -68,7 +70,6 @@ class RatchetSkin(Choice):
     option_kung_fu_ratchet = RatchetSkinOptions.KUNG_FU_RATCHET
     option_zombie_ratchet = RatchetSkinOptions.ZOMBIE_RATCHET
     option_dan = RatchetSkinOptions.DAN
-    option_standard_ratchet = RatchetSkinOptions.STANDARD_RATCHET
     option_robo_ratchet = RatchetSkinOptions.ROBO_RATCHET
     default = RatchetSkinOptions.IN_GAME
 
@@ -115,6 +116,7 @@ class AllCutscenes(Toggle):
 class SkillPoints(Choice):
     """Off: no skill point checks. Easy: the easier challenges only.
     Normal: Easy and Normal challenges. Hard: all three difficulties.
+    Pick and Mix: only the skill points named in Pick and Mix Skill Points.
     Checks requiring disabled operatives are excluded.
     """
     display_name = "Skill Points"
@@ -122,11 +124,23 @@ class SkillPoints(Choice):
     option_easy = SkillPointsOptions.EASY
     option_normal = SkillPointsOptions.NORMAL
     option_hard = SkillPointsOptions.HARD
+    option_pick_and_mix = SkillPointsOptions.PICK_AND_MIX
     default = SkillPointsOptions.OFF
+
+
+class PickAndMixSkillPoints(OptionSet):
+    """Skill points to include, by in-game name, when Skill Points is Pick and Mix.
+    At least one must be selected. Picking a skill point whose operative is disabled is an options error.
+    Example: ["Furious Fists of Fury", "Silent Night", "Pyrrhic Victory"]
+    """
+    display_name = "Pick and Mix Skill Points"
+    valid_keys = SKILL_POINT_NAME_TO_LOCATION.keys()
+    default = frozenset()
 
 
 class RandomSkillPoints(Toggle):
     """Select a random subset of eligible skill points, up to the chosen difficulty.
+    With Pick and Mix, the subset is drawn from your picked skill points.
     Off includes every eligible skill point. Skill Points Off always disables them.
     """
     display_name = "Random Skill Points"
@@ -360,8 +374,18 @@ class DeathAmnesty(Range):
 
 class RingLink(Toggle):
     """Share bolt gains and losses with every player who has Ring Link on, in any game that supports it.
-    One bolt is one ring. Your bolts never go below 0."""
+    One ring is Ring Link Base bolts, scaled by Bolt Multiplier and by 20 in Challenge Mode.
+    Your bolts never go below 0."""
     display_name = "Ring Link"
+
+
+class RingLinkBase(Range):
+    """How many bolts one ring is worth, before Bolt Multiplier and Challenge Mode scaling.
+    Can be changed during play with /ringlink_base_multiplier."""
+    display_name = "Ring Link Base"
+    range_start = RING_LINK_BASE_MIN
+    range_end = RING_LINK_BASE_MAX
+    default = RING_LINK_BASE_DEFAULT
 
 
 class TrapLink(Toggle):
@@ -446,11 +470,13 @@ class SecretAgentClankOptions(PerGameCommonOptions):
     death_amnesty: DeathAmnesty
     ring_link: RingLink
     ring_link_behavior: RingLinkBehavior
+    ring_link_base: RingLinkBase
     trap_link: TrapLink
     all_missions: Missions
     omni_key: OmniKey
     all_cutscenes: AllCutscenes
     skill_points: SkillPoints
+    pick_and_mix_skill_points: PickAndMixSkillPoints
     random_skill_points: RandomSkillPoints
     skill_point_count: SkillPointCount
     treehouse_ratchet_challenges: TreehouseRatchetChallenges
@@ -500,6 +526,7 @@ SLOT_DATA_OPTIONS = (
     "death_amnesty",
     "ring_link",
     "ring_link_behavior",
+    "ring_link_base",
     "trap_link",
     "all_missions",
     "all_cutscenes",
@@ -549,6 +576,7 @@ sac_option_groups = [
             BoltMultiplier,
             RingLink,
             RingLinkBehavior,
+            RingLinkBase,
             TrapLink,
         ],
     ),
@@ -573,6 +601,7 @@ sac_option_groups = [
             Missions,
             AllCutscenes,
             SkillPoints,
+            PickAndMixSkillPoints,
             RandomSkillPoints,
             SkillPointCount,
             WeaponLevelChecks,

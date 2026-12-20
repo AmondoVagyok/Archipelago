@@ -30,29 +30,6 @@ an experience customized for their taste, and different players in the same mult
 
 You can use the "Options Creator" (a GUI tool in the Archipelago Launcher) to customize your options and export your YAML file. You can also use the "Generate Template Options" feature if you prefer editing your YAML in a text editor. Both tools are available in the Archipelago Launcher.
 
----
-### Omni-Key and challenge selection
-
-Choose **Omni-Key** under **SAC Location Options**, or set `omni_key` in your YAML.
-
-| Value | What happens |
-| --- | --- |
-| `off` (default) | Play the puzzles normally. |
-| `location` | Solve an Omni-Key puzzle for one check per eligible case. |
-| `skip` | Interact with a lock while you own the Omni-Key 5000 to bypass its puzzle. No puzzle checks are added. |
-
-Location mode adds seven checks across Asyanica Rooftops, Gondola Ascent, High-Rollers Casino,
-Venantonio Labs, Galactic Bolt Reserve, Spaceship Graveyard and Underwater Bunker.
-The Omni-Key pickup is a separate check in every mode.
-
-Once you own a Ratchet, Gadgetbot or Special Mission case with a challenge menu, you can select
-any challenge in that menu. Selecting a challenge does not award its check. You still have to win it.
-
-### Experimental cosmetics
-
-Set `ratchet_skin` to `standard_ratchet` or `robo_ratchet` to enable one extra skin.
-Both use the same Robo-Ratchet menu entry. The seed determines which model it loads.
-On an existing save, select that entry manually if you already chose a skin.
 
 ## Setting up your Multiworld
 ### Hosting your MultiWorld
@@ -80,10 +57,11 @@ This section is for players who want to host a solo or multiplayer game.
    ISO when the build and menu branding match.
 3. The client then opens and connects as the slot in the `.apsac` (and to the
    room's server, if the file came from a room page).
-4. Boot the **patched ISO** in PCSX2. Set `secret_agent_clank_options.iso_start`
-   in `host.yaml` to `true` (default program) or to the path of `pcsx2-qt.exe`
-   to have it booted for you. The client verifies the build before writing game
-   data, and loading pauses until the client has initialized the current level.
+4. The client boots the **patched ISO** in PCSX2 for you. The first time, it asks
+   where `pcsx2-qt.exe` is and saves the answer as `secret_agent_clank_options.pcsx2_path`
+   in `host.yaml`. Set `secret_agent_clank_options.iso_start` to `false` to boot it
+   yourself instead. The client verifies the build before writing game data, and
+   loading pauses until the client has initialized the current level.
 5. Start a **New Game** after the client connects. The permanent frontend hooks
    use your seed's starting case.
 

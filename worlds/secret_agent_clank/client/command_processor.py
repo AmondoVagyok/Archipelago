@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING
 from CommonClient import logger
 from Utils import async_start
 
+from ..constants import RING_LINK_BASE_MAX, RING_LINK_BASE_MIN
+
 try:
     from worlds.tracker.TrackerClient import TrackerCommandProcessor as ClientCommandProcessor
 except ImportError:
@@ -79,6 +81,21 @@ class SACCommandProcessor(ClientCommandProcessor):
             return True
         enable = not self.ctx._ring_link_enabled if mode == "toggle" else mode == "on"
         async_start(self.ctx._set_ring_link_enabled(enable))
+        return True
+
+    def _cmd_ringlink_base_multiplier(self, value: str = "") -> bool:
+        """Set how many bolts one ring is worth for this session. /ringlink_base_multiplier [100-10000]"""
+        if not value:
+            logger.info(f"[SAC] Ring Link base is {self.ctx._ring_link_base} bolts per ring.")
+            return True
+        try:
+            base = int(value)
+        except ValueError:
+            base = None
+        if base is None or not RING_LINK_BASE_MIN <= base <= RING_LINK_BASE_MAX:
+            logger.warning(f"[SAC] Usage: /ringlink_base_multiplier <{RING_LINK_BASE_MIN}-{RING_LINK_BASE_MAX}>")
+            return False
+        async_start(self.ctx._set_ring_link_base(base))
         return True
 
     def _cmd_traplink(self, mode: str = "toggle") -> bool:

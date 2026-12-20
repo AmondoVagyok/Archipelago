@@ -59,6 +59,10 @@ SKILL_POINT_DIFFICULTY = {
     **dict.fromkeys(HARD_SKILL_POINTS, SkillPointsOptions.HARD),
 }
 
+SKILL_POINT_NAME_TO_LOCATION: dict[str, str] = {
+    location.split("Skill Point: ", 1)[1]: location for location in SKILL_POINT_FLAGS
+}
+
 EXTRA_SKILL_POINT_OPERATIVES: dict[str, frozenset[str]] = {
     SP.HIGH_STAKES_ROOM_GADGEBOT_STANDS_ALONE: frozenset({SACOperatives.GADGETBOTS}),
 }

@@ -1,10 +1,7 @@
 import asyncio
 import logging
-import os
 import subprocess
 from pathlib import Path
-
-from Utils import open_file
 
 from settings import get_settings
 
@@ -55,14 +52,19 @@ async def prepare_iso(patch_file: str, gui: bool) -> tuple[SACPatch, Path]:
 
 
 def start_game(iso: Path) -> None:
-    """Boot the patched ISO, if iso_start in host.yaml says to."""
-    start = get_settings().secret_agent_clank_options.iso_start
-    if start is True:
-        open_file(iso)
-    elif start and os.path.isfile(start):
-        subprocess.Popen([start, str(iso)])
-    elif start:
-        logger.warning(f"iso_start in host.yaml isn't a program: {start}")
+    """Boot the patched ISO in PCSX2, asking where PCSX2 is the first time. Call it on the main thread."""
+    options = get_settings().secret_agent_clank_options
+    if not options.iso_start:
         logger.info(f"Boot {iso} in PCSX2.")
-    else:
+        return
+    try:
+        pcsx2 = options.pcsx2_path
+    except FileNotFoundError:
+        logger.warning("PCSX2 wasn't selected. Set pcsx2_path in host.yaml to have the client boot the ISO.")
+        logger.info(f"Boot {iso} in PCSX2.")
+        return
+    try:
+        subprocess.Popen([pcsx2, str(iso)])
+    except OSError as exc:
+        logger.warning(f"Could not start PCSX2 ({pcsx2}): {exc}")
         logger.info(f"Boot {iso} in PCSX2.")

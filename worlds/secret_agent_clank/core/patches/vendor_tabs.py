@@ -30,8 +30,6 @@ class VendorTabs:
          (0x64, "SetARGB__7ApeRGBAUi"), (0x90, "SetCenter__9ApeSphereRC5AVec3"),
          (0x9C, "SetRadius__9ApeSpheref"), (0xA8, "SetARGB__7ApeRGBAUi")),
     )
-    UP, DOWN = 4, 8
-
     @staticmethod
     def initial_tab_routine(mode, descriptors, count, builder):
         # Open on the purchases tab only if some row is actually showing.

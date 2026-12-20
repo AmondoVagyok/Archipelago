@@ -1,4 +1,4 @@
-from ...constants import CASE_MODULES, NATIVE_FINISH_CASES, SACCases, NativeFunctions as Functions
+from ...constants import CASE_MODULES, NATIVE_FINISH_CASES, NativeFunctions as Functions, SACCases
 from ..address_maps import CURRENT_CASE_ADDRESS
 from ..batch_io import read_blocks
 from ..symbols import require

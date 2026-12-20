@@ -70,7 +70,8 @@ class TestPermanentRuntime(unittest.TestCase):
                     if address is not None:
                         expected[address:address + size] = memory.data[address:address + size]
                 if memory.data != expected:
-                    index = next(i for i, (old, new) in enumerate(zip(expected, memory.data)) if old != new)
+                    index = next(i for i, (old, new) in enumerate(zip(expected, memory.data, strict=True))
+                                 if old != new)
                     self.fail(f"Unexpected native write at {index:#x}")
                 # An incompatible savestate must be rejected before table writes.
                 memory.data[base + record["identity_offset"]] ^= 1
