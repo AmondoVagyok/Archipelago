@@ -24,6 +24,8 @@ _VENDOR = VendorCaseRule(SACCases.ASYANICA_ROOFTOPS)
 _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.ASYANICA_ROOFTOPS, (
+    SACLocation("Asyanica (Clank) - Asyanica Rooftops: Solve an Omni-Key Puzzle",
+                SACLocationType.OMNI_KEY, _OMNIKEY),
     SACLocation(SACPickups.ASYANICA_ROOFTOPS_MINE_LAUNCHER, SACLocationType.RATCHET_WEAPON, _OMNIKEY),
     SACLocation(SACPickups.ASYANICA_ROOFTOPS_CUFFLINK_BOMB, SACLocationType.CLANK_WEAPON, _OMNIKEY),
     SACLocation(SACPickups.ASYANICA_ROOFTOPS_OMNI_KEY, SACLocationType.CLANK_GADGET, _BASE_RULE),

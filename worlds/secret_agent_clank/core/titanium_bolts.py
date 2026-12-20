@@ -31,7 +31,7 @@ class TitaniumBoltState:
                     0x02021006, 0xDFBF0008, 0xDFB00000, 0x30420001,
                     0x03E00008, 0x27BD0010)
         if code[10] >> 26 != 3 or any(
-                e is not None and a != e for a, e in zip(code, expected)):
+                e is not None and a != e for a, e in zip(code, expected, strict=True)):
             return False
         self.valid = True
         return True

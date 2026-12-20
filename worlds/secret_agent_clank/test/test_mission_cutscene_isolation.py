@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 from ..constants import CHAPTER_ENTRIES, CUTSCENE_FLAGS, NATIVE_FINISH_CASES, SACCases, SACCutsceneLocations
-from ..core.inventories import CutsceneInventory, MissionInventory, resolve_chapter_table
 from ..core import RuntimeSymbols
+from ..core.inventories import CutsceneInventory, MissionInventory, resolve_chapter_table
 from ..locations import ALL_LOCATIONS
 from .test_runtime import Memory
 
@@ -12,7 +12,7 @@ from .test_runtime import Memory
 class MissionCutsceneIsolationTests(unittest.TestCase):
     def test_each_intro_reports_only_its_own_cutscene(self):
         for name, flag in CUTSCENE_FLAGS.items():
-            if not name.endswith(': Enter Cutscene'):
+            if not name.endswith(": Enter Cutscene"):
                 continue
             with self.subTest(intro=name):
                 p = Memory()
@@ -26,26 +26,26 @@ class MissionCutsceneIsolationTests(unittest.TestCase):
             SACCutsceneLocations.HIGH_ROLLERS_CASINO_COMPLETE_CUTSCENE])
 
     def test_retail_intro_predicates_cannot_report_another_case(self):
-        capture = Path(__file__).parents[1] / '.research/SAC.p2s.ram'
+        capture = Path(__file__).parents[1] / ".research/SAC.p2s.ram"
         if not capture.exists():
-            self.skipTest('Local retail mission table unavailable')
+            self.skipTest("Local retail mission table unavailable")
         p = Memory()
         p.data[:] = capture.read_bytes()
         symbols = RuntimeSymbols.parse(p.data[:0x1000000], 0)
-        table = symbols['g_MISSION_LEVEL_LIST']
+        table = symbols["g_MISSION_LEVEL_LIST"]
         known = {entry.title_id: case for case, entries in CHAPTER_ENTRIES.items()
                  for entry in entries}
         rows = []
         for pointer, count in resolve_chapter_table(p, table).values():
             for index in range(count):
                 address = pointer + index * 0x60
-                row = struct.unpack('<24I', p.read_bytes(address, 0x60))
+                row = struct.unpack("<24I", p.read_bytes(address, 0x60))
                 if row[0] in (1, 4) and row[1] in known:
                     rows.append((address, row))
         self.assertEqual(len(rows), len(known))
         cross_case = set()
         for intro, flag in CUTSCENE_FLAGS.items():
-            if not intro.endswith(': Enter Cutscene'):
+            if not intro.endswith(": Enter Cutscene"):
                 continue
             case_name = ALL_LOCATIONS[intro].case
             for all_missions in (False, True):

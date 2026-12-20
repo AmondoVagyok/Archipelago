@@ -1,4 +1,3 @@
-"""Word packing, jump/branch encoding, and the Patch record used by every patch plan."""
 import struct
 from dataclasses import dataclass
 
@@ -25,6 +24,11 @@ def branch(source, target):
     return 0x10000000 | (((target - source - 4) // 4) & 0xFFFF)
 
 
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
 @dataclass(frozen=True)
 class Patch:
     address: int
@@ -34,4 +38,6 @@ class Patch:
 
 def capture(pine, edits):
     originals = read_blocks(pine, [(address, len(replacement)) for address, replacement in edits])
-    return [Patch(address, original, replacement) for (address, replacement), original in zip(edits, originals)]
+    return [
+        Patch(address, original, replacement) for (address, replacement), original in zip(edits, originals, strict=True)
+    ]

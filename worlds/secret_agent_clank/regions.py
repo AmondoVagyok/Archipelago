@@ -1,15 +1,17 @@
 from typing import TYPE_CHECKING
 
 from BaseClasses import Region
-from Options import OptionError
 from rule_builder.rules import And, CanReachLocation, CanReachRegion, False_, Has, HasAll
+
+from Options import OptionError
 
 from .constants import (
     ALL_CASES,
-    CASES_BY_OPERATIVE,
     CASE_NAME_TO_CASE,
+    CASES_BY_OPERATIVE,
     EQUIPMENT_INTERNAL_TO_DISPLAY,
     KEYCARD_ITEMS,
+    SKILL_POINT_NAME_TO_LOCATION,
     TITAN_LOCATIONS,
     VENDOR_CASES,
     VENDOR_WEAPONS,
@@ -17,6 +19,7 @@ from .constants import (
     SACCases,
     SACClankGadgets,
     SACOperatives,
+    SkillPointsOptions,
     enabled_mods,
     vendor_location_name,
 )
@@ -29,6 +32,7 @@ from .locations import (
     KEYCARD_LOCATIONS,
     RATCHET_CHALLENGE_LOCATIONS,
     SKILL_POINT_LOCATIONS,
+    TREEHOUSE_LOCATIONS,
     create_nanotech_locations,
     create_ratchet_nanotech_locations,
     create_stealth_locations,
@@ -40,11 +44,26 @@ from .rules import VENDOR_REQUIREMENTS, CaseAccessRule, disabled_operatives
 if TYPE_CHECKING:
     from .world import SecretAgentClankWorld
 
+def _picked_skill_points(world) -> list[str]:
+    player_name = world.multiworld.player_name[world.player]
+    picked = sorted(SKILL_POINT_NAME_TO_LOCATION[name] for name in world.options.pick_and_mix_skill_points.value)
+    if not picked:
+        raise OptionError(f"{player_name}: Skill Points is Pick and Mix, but no skill points are picked.")
+    unavailable = [name for name in picked if not SKILL_POINT_LOCATIONS[name].available(world.options)]
+    if unavailable:
+        raise OptionError(f"{player_name}: Pick and Mix Skill Points includes {', '.join(unavailable)}, "
+                          "which require disabled operatives.")
+    return picked
+
+
 def select_skill_points(world):
-    eligible = sorted(name for name, definition in SKILL_POINT_LOCATIONS.items()
-                      if definition.available(world.options))
     if world.using_ut and "selected_skill_points" in world.passthrough:
         return frozenset(world.passthrough["selected_skill_points"])
+    if world.options.skill_points == SkillPointsOptions.PICK_AND_MIX:
+        eligible = _picked_skill_points(world)
+    else:
+        eligible = sorted(name for name, definition in SKILL_POINT_LOCATIONS.items()
+                          if definition.available(world.options))
     if not world.options.skill_points or not world.options.random_skill_points:
         return frozenset(eligible)
     count = world.options.skill_point_count.value
@@ -117,6 +136,12 @@ def create_regions(world: "SecretAgentClankWorld") -> None:
 
     multiworld.regions += [menu_region, *case_regions.values()]
     _create_treehouse_event(world, menu_region)
+    if world.options.treehouse_challenges_enabled:
+        treehouse = Region(SACCases.HIGH_TREEHOUSE, player, multiworld)
+        multiworld.regions.append(treehouse)
+        menu_region.connect(treehouse, "To High Impact Treehouse", Has(SACCases.HIGH_TREEHOUSE))
+        treehouse.add_locations({loc.name: world.location_name_to_id[loc.name] for loc in TREEHOUSE_LOCATIONS},
+                                SACLocation)
     _create_victory(world, case_regions, disabled)
 
     for case_name, region in case_regions.items():
@@ -187,7 +212,8 @@ def _collectibles(goal: int, keycard_hunt=False) -> tuple:
     return ()
 
 
-def _goal_unavailable(goal: int, case_regions: dict[str, Region], disabled_operatives: set[str], keycard_hunt=False) -> "str | None":
+def _goal_unavailable(goal: int, case_regions: dict[str, Region], disabled_operatives: set[str],
+                      keycard_hunt=False) -> str | None:
     """Why `goal` cannot be completed with these options, or None when it can."""
     operative = _GOAL_OPERATIVES.get(goal)
     if operative in disabled_operatives:
@@ -200,15 +226,24 @@ def _goal_unavailable(goal: int, case_regions: dict[str, Region], disabled_opera
 
 
 def _create_goal_conditions(
-    world: "SecretAgentClankWorld", case_regions: dict[str, Region], disabled_operatives: set[str],
-    goal: int, add_victory,
+    world: "SecretAgentClankWorld",
+    case_regions: dict[str, Region],
+    disabled_operatives: set[str],
+    goal: int,
+    add_victory,
 ) -> None:
     player_name = world.multiworld.get_player_name(world.player)
     if goal == GoalOptions.ANY:
-        goals = [g for g in INDIVIDUAL_GOALS if _goal_unavailable(g, case_regions, disabled_operatives, bool(world.options.keycard_hunt)) is None]
+        goals = [
+            g
+            for g in INDIVIDUAL_GOALS
+            if _goal_unavailable(g, case_regions, disabled_operatives, bool(world.options.keycard_hunt)) is None
+        ]
         if not goals:
-            raise OptionError(f"{player_name}'s Secret Agent Clank: Goal is Any, but no goal can be "
-                              "completed with the enabled operatives.")
+            raise OptionError(
+                f"{player_name}'s Secret Agent Clank: Goal is Any, but no goal can be "
+                "completed with the enabled operatives."
+            )
         for g in goals:
             _add_goal_victory(world, case_regions, g, add_victory)
         return
@@ -226,9 +261,14 @@ def _add_goal_victory(world: "SecretAgentClankWorld", case_regions: dict[str, Re
             if world.options.keycard_hunt:
                 rule = rule & HasAll(*KEYCARD_ITEMS)
             else:
-                rule = rule & And(*(CanReachLocation(location.name) if world.options.keycard_checks_enabled
-                                    else CanReachRegion(location.case)
-                                    for location in _collectibles(goal)))
+                rule = rule & And(
+                    *(
+                        CanReachLocation(location.name)
+                        if world.options.keycard_checks_enabled
+                        else CanReachRegion(location.case)
+                        for location in _collectibles(goal)
+                    )
+                )
         region = case_regions[next(iter(ALIEN_CODE_LOCATIONS.values())).case]
         add_victory(title, region, rule)
     elif goal == GoalOptions.RATCHET_PRISON_ESCAPE:

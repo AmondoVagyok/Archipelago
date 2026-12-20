@@ -1,20 +1,21 @@
 import unittest
-from types import SimpleNamespace
 
 from BaseClasses import CollectionState
 from Fill import distribute_items_restrictive
-from Options import OptionError
 from test.general import setup_multiworld
+
+from Options import OptionError
 
 from ..constants import KEYCARD_BITS, KEYCARD_ITEMS, SACClankGadgets
 from ..core import Core, module_counts
 from ..core.inventories import AlienCodeInventory, KeycardInventory
 from ..core.patches import KeycardHunt, packed
+from ..core.patches.module_arena import ModuleArena
 from ..locations import ALIEN_CODE_FLAGS, ALL_ALIEN_CODES_EVENT
 from ..universal_tracker import setup_options_from_slot_data
 from ..world import SecretAgentClankWorld
 from .mips_cpu import CPU
-from .test_runtime import Memory
+from .test_runtime import TEST_BUILD, Memory
 
 
 class KeycardHuntTests(unittest.TestCase):
@@ -73,13 +74,13 @@ class KeycardHuntTests(unittest.TestCase):
             setup_multiworld(SecretAgentClankWorld, seed=1, options={**options, "keycard_hunt": False})
 
     def test_receipts_never_complete_physical_checks(self):
-        core = Core(Memory())
+        core = Core(Memory(), permanent_build=TEST_BUILD)
         cards = core.keycards
         cards.hunt.enabled = True
         values = {0xAA: b"\0", 0xCB: b"\0"}
         cards.flags.read = lambda index: values[index]
         core.apply_inventory(ratchet={}, clank={}, received_names=list(KEYCARD_ITEMS))
-        self.assertTrue(cards.has_all)
+        self.assertEqual(cards.hunt.mask, 7)
         self.assertEqual(cards.check(), [])
         self.assertFalse(cards.chalice_collected)
         self.assertEqual(core.pine.writes, [])
@@ -88,7 +89,7 @@ class KeycardHuntTests(unittest.TestCase):
         cards.sync_from_ap(set(KEYCARD_BITS))
         self.assertEqual(cards.check(), [])
         cards.hunt.receive([])
-        self.assertFalse(cards.has_all, "Physical pickups must not bypass shuffled ownership")
+        self.assertNotEqual(cards.hunt.mask, 7, "Physical pickups must not bypass shuffled ownership")
 
     def test_native_reader_uses_ap_cards_without_touching_save_flags(self):
         p = Memory()
@@ -104,11 +105,12 @@ class KeycardHuntTests(unittest.TestCase):
         hunt = KeycardHunt(p)
         hunt.enabled = True
         hunt.receive(["Red Keycard", "Yellow Keycard", "Red Keycard"])
-        hooks = SimpleNamespace(extra_ranges=[(entry, entry + 256)], patches=[], gain_storage_prepared=False)
+        arena = ModuleArena(entry - 128, bytes(128 + 256), 128)
         symbols = {"GLOBAL_GetFlag__FUiUc": getter}
-        edits = hunt.prepare(symbols, hooks, 31)
+        edits = hunt.prepare(symbols, 31, arena) + arena.patches
         for edit in edits:
             p.data[edit.address:edit.address + len(edit.replacement)] = edit.replacement
+        hunt.sync()
         cards = KeycardInventory(p)
         cards.hunt = hunt
         cards.bind(symbols)
@@ -137,16 +139,16 @@ class KeycardHuntTests(unittest.TestCase):
         cpu.run(getter)
         self.assertEqual(cpu.r[2], 7)
         self.assertEqual(p.read_int8(save + 0x4E0 + 0xAA), 2)
-        self.assertEqual(hunt.prepare({}, hooks, 4), [])
+        self.assertEqual(hunt.prepare({}, 4, arena), [])
         self.assertIsNone(hunt.table)
 
     def test_unrecognized_getter_and_stale_patch_fail_without_writes(self):
         p = Memory()
         hunt = KeycardHunt(p)
         hunt.enabled = True
-        hooks = SimpleNamespace(extra_ranges=[], patches=[], gain_storage_prepared=False)
+        arena = ModuleArena(0x140000, bytes(512), 128)
         with self.assertRaisesRegex(RuntimeError, "getter layout changed"):
-            hunt.prepare({"GLOBAL_GetFlag__FUiUc": 0x110000}, hooks, 31)
+            hunt.prepare({"GLOBAL_GetFlag__FUiUc": 0x110000}, 31, arena)
         self.assertEqual(p.writes, [])
         hunt.entry, hunt.table, hunt.code = 0x110000, 0x120000, b"changed"
         p.write_int32(0x206328, 31)

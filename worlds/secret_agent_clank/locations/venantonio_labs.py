@@ -27,6 +27,8 @@ _VENDOR = VendorCaseRule(SACCases.VENANTONIO_LABS)
 _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.VENANTONIO_LABS, (
+    SACLocation("Venantonio (Clank) - Venantonio Labs: Solve an Omni-Key Puzzle",
+                SACLocationType.OMNI_KEY, _BASE),
     SACLocation(SACPickups.VENANTONIO_LABS_BLOWTORCH_BRIEFCASE, SACLocationType.CLANK_WEAPON, _BASE),
     SACLocation(SACTitaniumBoltLocations.VENANTONIO_LABS_1, SACLocationType.TITANIUM_BOLT,
                 HasAll(*_BASE_ITEMS, SACClankWeapons.FLAMETHROWERPEN), flag_bit=0),

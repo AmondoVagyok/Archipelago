@@ -3,6 +3,8 @@ from typing import TYPE_CHECKING
 from CommonClient import logger
 from Utils import async_start
 
+from ..constants import RING_LINK_BASE_MAX, RING_LINK_BASE_MIN
+
 try:
     from worlds.tracker.TrackerClient import TrackerCommandProcessor as ClientCommandProcessor
 except ImportError:
@@ -25,10 +27,13 @@ class SACCommandProcessor(ClientCommandProcessor):
         return True
 
     def _cmd_reconnect(self) -> bool:
-        """Reconnect to PCSX2 and re-apply received Archipelago items."""
-        async_start(self.ctx.reconnect_pine())
+        """Try connecting to PCSX2 again after the client gave up."""
+        if self.ctx.is_connected_to_game:
+            logger.info("[SAC] Already connected to the game.")
+            return False
+        logger.info("[SAC] Reconnecting to the game...")
+        self.ctx.request_game_reconnect()
         return True
-
     async def _worker_command(self, command, payload=None):
         try:
             result = await self.ctx._worker.request(command, payload)
@@ -65,7 +70,56 @@ class SACCommandProcessor(ClientCommandProcessor):
         else:
             logger.warning("[SAC] Could not reset traps; load into a case first.")
 
-    def _cmd_toggle_deathlink(self) -> bool:
-        """Turn DeathLink on or off for this session."""
-        async_start(self.ctx._set_death_link_enabled(not self.ctx._death_link_enabled))
+    def _cmd_ringlink(self, mode: str = "toggle") -> bool:
+        """Turn Ring Link on or off for this session. /ringlink [toggle|on|off|status]"""
+        mode = mode.lower()
+        if mode not in ("toggle", "on", "off", "status"):
+            logger.warning("[SAC] Usage: /ringlink [toggle|on|off|status]")
+            return False
+        if mode == "status":
+            logger.info(f"[SAC] Ring Link is {'enabled' if self.ctx._ring_link_enabled else 'disabled'}.")
+            return True
+        enable = not self.ctx._ring_link_enabled if mode == "toggle" else mode == "on"
+        async_start(self.ctx._set_ring_link_enabled(enable))
+        return True
+
+    def _cmd_ringlink_base_multiplier(self, value: str = "") -> bool:
+        """Set how many bolts one ring is worth for this session. /ringlink_base_multiplier [100-10000]"""
+        if not value:
+            logger.info(f"[SAC] Ring Link base is {self.ctx._ring_link_base} bolts per ring.")
+            return True
+        try:
+            base = int(value)
+        except ValueError:
+            base = None
+        if base is None or not RING_LINK_BASE_MIN <= base <= RING_LINK_BASE_MAX:
+            logger.warning(f"[SAC] Usage: /ringlink_base_multiplier <{RING_LINK_BASE_MIN}-{RING_LINK_BASE_MAX}>")
+            return False
+        async_start(self.ctx._set_ring_link_base(base))
+        return True
+
+    def _cmd_traplink(self, mode: str = "toggle") -> bool:
+        """Turn Trap Link on or off for this session. /traplink [toggle|on|off|status]"""
+        mode = mode.lower()
+        if mode not in ("toggle", "on", "off", "status"):
+            logger.warning("[SAC] Usage: /traplink [toggle|on|off|status]")
+            return False
+        if mode == "status":
+            logger.info(f"[SAC] Trap Link is {'enabled' if self.ctx._trap_link_enabled else 'disabled'}.")
+            return True
+        enable = not self.ctx._trap_link_enabled if mode == "toggle" else mode == "on"
+        async_start(self.ctx._set_trap_link_enabled(enable))
+        return True
+
+    def _cmd_deathlink_mode(self, mode: str) -> bool:
+        """Turn DeathLink on or off for this session. /deathlink_mode [toggle|on|off|status]"""
+        mode = mode.lower()
+        if mode not in ("toggle", "on", "off", "status"):
+            logger.warning("[SAC] Usage: /deathlink_mode [toggle|on|off|status]")
+            return False
+        if mode == "status":
+            logger.info(f"[SAC] DeathLink is {'enabled' if self.ctx._death_link_enabled else 'disabled'}.")
+            return True
+        enable = not self.ctx._death_link_enabled if mode == "toggle" else mode == "on"
+        async_start(self.ctx._set_death_link_enabled(enable))
         return True

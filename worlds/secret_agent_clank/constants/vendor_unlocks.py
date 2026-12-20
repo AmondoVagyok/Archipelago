@@ -1,23 +1,10 @@
-"""Shared case gates for scouting, native offers, and generation logic.
-
-Source: https://ratchetandclank.fandom.com/wiki/Secret_Agent_Clank_vendors
-Bolt Foundry is Clank's Galactic Bolt Reserve, not Inside the A-Eye:
-https://ratchetandclank.fandom.com/wiki/Hard_Currency
-
-AP adaptations: weapon delivery becomes its source case (Explosive Nature).
-Titan/Proto upgrades and Clank NG+ mods use the base weapon's source case.
-RYNO and Hot Foot 2.1 use Museum, the first vendor; the wiki gives only
-"Challenge mode" for these. Seed NG+ filtering still applies separately.
-"""
-from .clank_gadgets import SACClankGadgets as G
-from .clank_gadgets import SACClankWeapons as W
+from .clank_gadgets import SACClankGadgets as G, SACClankWeapons as W
 from .planets import SACCases as C
 from .vendor import VENDOR_WEAPONS, vendor_location_name
 from .weapon_mods import VENDOR_MODS
 from .weapon_order import WEAPON_ORDER
 from .weapon_progression import PROGRESSIVE_TO_UNLOCK, TITAN_LOCATIONS
-from .weapons import EQUIPMENT_DISPLAY_TO_INTERNAL
-from .weapons import SACRatchetWeapons as R
+from .weapons import EQUIPMENT_DISPLAY_TO_INTERNAL, SACRatchetWeapons as R
 
 WEAPON_CASES = {
     "blaster": C.BOLTAIRE_MUSEUM, "shardgun": C.MAX_SECURITY_CELLS,
@@ -39,28 +26,34 @@ MOD_CASES = {
     25: C.VENANTONIO_LABS, 28: C.VENANTONIO_LABS, 29: C.VENANTONIO_LABS,
 }
 
+# Cases with a shop, and what their stock needs before it is listed.
 VENDOR_REQUIREMENT_ITEMS: dict[str, tuple[str, ...]] = {
     C.BOLTAIRE_MUSEUM: (G.BLACK_OUT_PEN,),
-    C.MAX_SECURITY_CELLS: (R.RATCHETPDA,),
+    C.MAX_SECURITY_CELLS: (),
     C.ASYANICA_ROOFTOPS: (),
     C.COUNTESS_VILLA: (),
-    C.THE_MESS_HALL: (R.RATCHETPDA,),
+    C.THE_MESS_HALL: (),
     C.AZCOTAL_ALLEY: (),
     C.GONDOLA_ASCENT: (),
     C.HIGH_ROLLERS_CASINO: (G.HOLOMONOCLE, W.CUFFLINK),
-    C.THE_EXERCISE_YARD: (R.RATCHETPDA,),
+    C.THE_EXERCISE_YARD: (),
     C.VENANTONIO_LABS: (),
     C.GALACTIC_BOLT_RESERVE: (),
-    C.THE_SHOWERS: (R.RATCHETPDA,),
+    C.THE_SHOWERS: (),
     C.SPACESHIP_GRAVEYARD: (),
-    C.PRISON_BREAKOUT: (R.RATCHETPDA,),
+    C.PRISON_BREAKOUT: (),
     C.UNDERWATER_BUNKER: (),
     C.KLUNKS_LAIR: (),
 }
 
+# Extra items needed to open the shop in that case's level. All stock is
+# shared, so Ratchet's stock shows in any open shop without his PDA.
+VENDOR_SHOP_ITEMS: dict[str, tuple[str, ...]] = dict.fromkeys(
+    (C.MAX_SECURITY_CELLS, C.THE_MESS_HALL, C.THE_EXERCISE_YARD, C.THE_SHOWERS, C.PRISON_BREAKOUT), (R.RATCHETPDA,))
+
 
 def vendor_unlocked_cases(owned_cases, received_names) -> frozenset[str]:
-    """Owned cases whose own vendor the player can reach with `received_names`."""
+    """Owned cases whose stock is listed in an open shop."""
     received = set(received_names)
     # Match World.collect: the first progressive weapon grants its base unlock.
     received.update({PROGRESSIVE_TO_UNLOCK[name] for name in received

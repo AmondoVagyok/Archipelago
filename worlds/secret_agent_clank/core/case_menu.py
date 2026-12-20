@@ -1,24 +1,24 @@
-"""Native Operatives -> Cases menu, separate from mission completion flags."""
 import struct
 from dataclasses import dataclass
 
 from ..constants import SACCases
+from .batch_io import read_blocks
 
 CASE_LABELS = {
     5636: SACCases.HIGH_TREEHOUSE,
     **dict(zip(range(5606, 5611), (SACCases.MAX_SECURITY_CELLS, SACCases.THE_MESS_HALL,
-        SACCases.THE_EXERCISE_YARD, SACCases.THE_SHOWERS, SACCases.PRISON_BREAKOUT))),
+        SACCases.THE_EXERCISE_YARD, SACCases.THE_SHOWERS, SACCases.PRISON_BREAKOUT), strict=True)),
     **dict(zip(range(5611, 5621), (SACCases.BOLTAIRE_MUSEUM, SACCases.ASYANICA_ROOFTOPS,
         SACCases.AZCOTAL_ALLEY, SACCases.GONDOLA_ASCENT, SACCases.HIGH_ROLLERS_CASINO,
         SACCases.VENANTONIO_LABS, SACCases.GALACTIC_BOLT_RESERVE,
-        SACCases.SPACESHIP_GRAVEYARD, SACCases.UNDERWATER_BUNKER, SACCases.KLUNKS_LAIR))),
+        SACCases.SPACESHIP_GRAVEYARD, SACCases.UNDERWATER_BUNKER, SACCases.KLUNKS_LAIR), strict=True)),
     **dict(zip(range(5621, 5626), (SACCases.LARGER_THAN_LIFE, SACCases.SUCK_AND_JIVE,
-        SACCases.MADAM_BUTTERQWARK, SACCases.SAINT_QWARK, SACCases.A_FICTION_FULL_OF_DOLLARS))),
+        SACCases.MADAM_BUTTERQWARK, SACCases.SAINT_QWARK, SACCases.A_FICTION_FULL_OF_DOLLARS), strict=True)),
     **dict(zip(range(5626, 5629), (SACCases.ROOFTOP_DEATHTRAP, SACCases.INSIDE_THE_A_EYE,
-        SACCases.BULKHEAD_LOCK))),
+        SACCases.BULKHEAD_LOCK), strict=True)),
     **dict(zip(range(5629, 5636), (SACCases.BOLTAIRE_GEM_WING, SACCases.COUNTESS_VILLA,
         SACCases.GLACIARA_SKI_SLOPES, SACCases.HIGH_STAKES_ROOM, SACCases.VENANTONIO_CANALS,
-        SACCases.THE_QUASAR_FIELDS, SACCases.DAMS_EDGE_HYDRANO))),
+        SACCases.THE_QUASAR_FIELDS, SACCases.DAMS_EDGE_HYDRANO), strict=True)),
 }
 
 
@@ -85,12 +85,11 @@ class CaseMenu:
         if self.mission_table is None or not owned_cases:
             return set()
         table = self.pine.read_bytes(self.mission_table, 33 * 8)
+        lists = [(pointer, count) for pointer, count in struct.iter_unpack("<2I", table)
+                 if 0 < count <= 16 and ee_pointer(pointer, count * 0x60)]
         first = {}
-        for slot in range(33):
-            pointer, count = struct.unpack_from("<2I", table, slot * 8)
-            if not 0 < count <= 16 or not ee_pointer(pointer, count * 0x60):
-                continue
-            tasks = self.pine.read_bytes(pointer, count * 0x60)
+        for (pointer, count), tasks in zip(lists, read_blocks(
+                self.pine, [(pointer, count * 0x60) for pointer, count in lists]), strict=True):
             for index in range(count):
                 task = index * 0x60
                 kind = struct.unpack_from("<I", tasks, task)[0]
@@ -101,8 +100,10 @@ class CaseMenu:
                                    struct.unpack_from("<I", tasks, task + 12)[0])
         if self.pine.read_bytes(self.mission_table, 33 * 8) != table:
             return set()
-        changed = {name: address for name, (address, state) in first.items()
-                   if state in (0, 1) and self.pine.read_int32(address) in (0, 1)}
+        candidates = {name: address for name, (address, state) in first.items() if state in (0, 1)}
+        current = self.pine.batch_read_int32(list(candidates.values()))
+        changed = {name: address for (name, address), state in zip(candidates.items(), current, strict=True)
+                   if state in (0, 1)}
         writes = [(address, 2) for address in changed.values()]
         if writes:
             self.pine.batch_write_int32(writes)
@@ -129,17 +130,21 @@ class CaseMenu:
         operative = self.pine.read_int32(parent_node + 0xD0)
         if operative not in range(5601, 5606):
             return []
-        entries = []
         nodes = self.pine.batch_read_int32([child[0] + i * 4 for i in range(child[1])])
-        for index, node in enumerate(nodes):
-            if not ee_pointer(node, 0xD4):
-                return []
-            flags = self.pine.read_bytes(node + 0xCC, 8)
+        if not all(ee_pointer(node, 0xD4) for node in nodes):
+            return []
+        states = []
+        for flags in read_blocks(self.pine, [(node + 0xCC, 8) for node in nodes]):
             selectable, visible = flags[:2]
             mission = struct.unpack_from("<I", flags, 4)[0]
             if selectable not in (0, 1) or visible not in (0, 1) or not ee_pointer(mission, 0x60):
                 return []
-            module, mask, parent_label, label = struct.unpack("<4I", self.pine.read_bytes(mission + 0x30, 16))
+            states.append((mission, selectable, visible))
+        entries = []
+        headers = read_blocks(self.pine, [(mission + 0x30, 16) for mission, _, _ in states])
+        for index, (node, (mission, selectable, visible), header) in enumerate(zip(nodes, states, headers,
+                                                                                   strict=True)):
+            module, mask, parent_label, label = struct.unpack("<4I", header)
             if not 1 <= module <= 31 or mask not in (1, 2, 4, 8, 16) or parent_label != operative:
                 return []
             entries.append(CaseMenuEntry(index, node, mission, selectable, visible, module, mask, parent_label, label))
@@ -158,9 +163,8 @@ class CaseMenu:
             desired = int(name in owned_cases)
             if entry.selectable == desired and entry.visible == desired:
                 continue
-            if (self.pine.read_int32(self.screen_address) != 14
-                    or self.pine.read_int32(entry.node + 0xD0) != entry.mission
-                    or self.pine.read_int32(entry.mission + 0x3C) != entry.case_label):
+            if self.pine.batch_read_int32([self.screen_address, entry.node + 0xD0, entry.mission + 0x3C]) != [
+                    14, entry.mission, entry.case_label]:
                 return
             self.pine.batch_write_int8([(entry.node + 0xCC, desired),
                                         (entry.node + 0xCD, desired)])

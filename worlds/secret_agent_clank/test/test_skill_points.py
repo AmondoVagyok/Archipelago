@@ -1,9 +1,9 @@
 import unittest
 from unittest.mock import Mock
 
-from Options import OptionError
-
 from test.general import setup_multiworld
+
+from Options import OptionError
 
 from ..constants import (
     EASY_SKILL_POINTS,
@@ -12,17 +12,18 @@ from ..constants import (
     OPTIONAL_OPERATIVES,
     SKILL_POINT_DIFFICULTY,
     SKILL_POINT_FLAGS,
+    SKILL_POINT_NAME_TO_LOCATION,
     SACCases,
     SACOperatives,
     SACSkillPointLocations as Locations,
 )
-from ..locations import LOCATION_NAME_TO_ID, SKILL_POINT_LOCATIONS
-from ..regions import select_skill_points
-from ..options import SkillPoints
 from ..core import SkillPointState
-from .test_runtime import Memory
+from ..locations import LOCATION_NAME_TO_ID, SKILL_POINT_LOCATIONS
+from ..options import SkillPoints
+from ..regions import select_skill_points
 from ..universal_tracker import setup_options_from_slot_data
 from ..world import SecretAgentClankWorld
+from .test_runtime import Memory
 
 
 class SkillPointTests(unittest.TestCase):
@@ -61,8 +62,35 @@ class SkillPointTests(unittest.TestCase):
         for overrides in ({"skill_points": "easy", "skill_point_count": 13},
                           {"skill_points": "easy", "skill_point_count": 30,
                            "operatives": {"Qwark": 1}, "goal": "qwark_opera"}):
-            with self.assertRaisesRegex(OptionError, 'only .* available'):
+            with self.assertRaisesRegex(OptionError, "only .* available"):
                 setup_multiworld(SecretAgentClankWorld, options={"random_skill_points": True, **overrides})
+
+    def test_pick_and_mix_uses_exactly_the_named_skill_points(self):
+        picks = {"Steel Rain", "Ramming Speed!", "Punchy"}
+        mw = setup_multiworld(SecretAgentClankWorld, options={
+            "skill_points": "pick_and_mix", "pick_and_mix_skill_points": sorted(picks)})
+        actual = {loc.name for loc in mw.get_locations(1)} & SKILL_POINT_LOCATIONS.keys()
+        self.assertEqual(actual, {SKILL_POINT_NAME_TO_LOCATION[name] for name in picks})
+
+    def test_pick_and_mix_random_draws_from_picks(self):
+        picks = {"Steel Rain", "Ramming Speed!", "Punchy", "Revenant"}
+        mw = setup_multiworld(SecretAgentClankWorld, options={
+            "skill_points": "pick_and_mix", "pick_and_mix_skill_points": sorted(picks),
+            "random_skill_points": True, "skill_point_count": 2})
+        selected = mw.worlds[1].selected_skill_points
+        self.assertEqual(len(selected), 2)
+        self.assertLessEqual(selected, {SKILL_POINT_NAME_TO_LOCATION[name] for name in picks})
+
+    def test_pick_and_mix_errors(self):
+        for overrides, message in (({}, "no skill points are picked"),
+                                   ({"pick_and_mix_skill_points": ["Punchy"], "operatives": {"Ratchet": 1},
+                                     "goal": "ratchet_prison_escape"}, "require disabled operatives")):
+            with self.subTest(message=message), self.assertRaisesRegex(OptionError, message):
+                setup_multiworld(SecretAgentClankWorld, options={"skill_points": "pick_and_mix", **overrides})
+
+    def test_every_skill_point_name_maps_to_its_location(self):
+        self.assertEqual(set(SKILL_POINT_NAME_TO_LOCATION.values()), set(SKILL_POINT_FLAGS))
+        self.assertEqual(SKILL_POINT_NAME_TO_LOCATION["Steel Rain"], Locations.GONDOLA_ASCENT_STEEL_RAIN)
 
     def test_selection_is_seeded_and_tracker_does_not_reroll(self):
         mw = setup_multiworld(SecretAgentClankWorld, options={
@@ -76,7 +104,7 @@ class SkillPointTests(unittest.TestCase):
         mw.re_gen_passthrough = {world.game: slot}
         setup_options_from_slot_data(world)
         world.random = Mock()
-        self.assertEqual(select_skill_points(world), set(slot['selected_skill_points']))
+        self.assertEqual(select_skill_points(world), set(slot["selected_skill_points"]))
         world.random.sample.assert_not_called()
 
     def test_every_point_has_one_tier_a_flag_and_a_location(self):

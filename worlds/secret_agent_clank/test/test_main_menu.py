@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from ..core import Core, MainMenuNotice, is_main_menu
-from .test_runtime import Memory
+from .test_runtime import TEST_BUILD, Memory
 
 
 class MainMenuTests(unittest.TestCase):
@@ -33,7 +33,7 @@ class MainMenuTests(unittest.TestCase):
         notice = MainMenuNotice(self.p, log)
         for _ in range(5):
             notice.poll()
-        log.assert_called_once_with('[SAC] Start a new game')
+        log.assert_called_once_with("[SAC] Start a new game")
         self.p.batch_write_int32([(0x1AAE78, 1)])
         notice.poll()
         self.p.batch_write_int32([(0x1AAE78, 0)])
@@ -42,11 +42,11 @@ class MainMenuTests(unittest.TestCase):
 
     def test_core_shows_notice_without_ap_and_skips_gameplay_reads(self):
         log, debug = Mock(), Mock()
-        core = Core(self.p, log, debug)
+        core = Core(self.p, log, debug, permanent_build=TEST_BUILD)
         core._read_native_locations = Mock()
         core.case.check_transition = Mock()
         core.tick()
-        debug.assert_called_once_with('[SAC] Start a new game')
+        debug.assert_called_once_with("[SAC] Start a new game")
         log.assert_not_called()
         core._read_native_locations.assert_not_called()
         core.case.check_transition.assert_not_called()

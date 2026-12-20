@@ -1,6 +1,8 @@
-"""Nonmodal AP sent/received messages using SAC's native timed one-liner HUD."""
 import struct
 from collections import deque
+
+from ..constants import SacColours, item_colour
+from .batch_io import write_blocks
 
 
 def _clean(value, limit):
@@ -8,27 +10,26 @@ def _clean(value, limit):
     return (value[:limit - 3] + "...") if len(value) > limit else value
 
 
-def _item_text(verb, item, preposition, player, trap):
-    color = 3 if trap else 13
-    return (verb + b" " + bytes((0x90, color)) + _clean(item, 45).encode("ascii")
-            + b"\x90\x01\n" + preposition + b" \x90\x0b" + _clean(player, 30).encode("ascii") + b"\x90\x01\0")
+def _item_text(verb, item, preposition, player, flags):
+    return (verb + b" " + item_colour(flags).wrap(_clean(item, 45)) + b"\n"
+            + preposition + b" " + SacColours.GREEN.wrap(_clean(player, 30)) + b"\0")
 
 
-def receipt_text(item, sender, trap=False):
-    return _item_text(b"Received", item, b"from", sender, trap)
+def receipt_text(item, sender, flags=0):
+    return _item_text(b"Received", item, b"from", sender, flags)
 
 
-def sent_text(item, receiver, trap=False):
-    return _item_text(b"Sent", item, b"to", receiver, trap)
+def sent_text(item, receiver, flags=0):
+    return _item_text(b"Sent", item, b"to", receiver, flags)
 
 
 def death_text(source, cause):
-    return (b"DeathLink from \x90\x0b" + _clean(source, 30).encode("ascii") + b"\x90\x01\n"
-            + bytes((0x90, 3)) + _clean(cause, 45).encode("ascii") + b"\x90\x01\0")
+    return (b"DeathLink from " + SacColours.GREEN.wrap(_clean(source, 30)) + b"\n"
+            + SacColours.RED.wrap(_clean(cause, 45)) + b"\0")
 
 
 def death_sent_text(cause):
-    return b"DeathLink sent\n" + bytes((0x90, 3)) + _clean(cause, 45).encode("ascii") + b"\x90\x01\0"
+    return b"DeathLink sent\n" + SacColours.RED.wrap(_clean(cause, 45)) + b"\0"
 
 
 class ItemNotifications:
@@ -37,11 +38,11 @@ class ItemNotifications:
         self.queue = deque()
         self.binding = None
 
-    def enqueue(self, item, sender, trap=False):
-        self.queue.append(receipt_text(item, sender, trap))
+    def enqueue(self, item, sender, flags=0):
+        self.queue.append(receipt_text(item, sender, flags))
 
-    def enqueue_sent(self, item, receiver, trap=False):
-        self.queue.append(sent_text(item, receiver, trap))
+    def enqueue_sent(self, item, receiver, flags=0):
+        self.queue.append(sent_text(item, receiver, flags))
 
     def enqueue_death(self, source, cause):
         self.queue.append(death_text(source, cause))
@@ -99,10 +100,8 @@ class ItemNotifications:
             return
         p = self.pine
         buffer, timer, cooldown, blink, window, left, right, screen = self.binding
-        if (p.read_int32(0x206324) != 0xFFFFFFFF or p.read_int32(0x206338) != 3
-                or p.read_int32(screen) != 0):
-            return
-        if p.read_int32(timer) or p.read_int32(cooldown):
+        loading, mode, screen_id, shown, cooling = p.batch_read_int32([0x206324, 0x206338, screen, timer, cooldown])
+        if loading != 0xFFFFFFFF or mode != 3 or screen_id or shown or cooling:
             return
         text = self.queue[0]
         data = bytearray(0x54)
@@ -116,10 +115,12 @@ class ItemNotifications:
         data[0x39] = 1
         struct.pack_into("<3I", data, 0x3C, 60, 30, 4)
         data[0x48] = 1
-        p.write_bytes(buffer, text.ljust(256, b"\0"))
-        p.write_bytes(window, bytes(data))
-        p.write_int32(left, 0xFFFFFFFF)
-        p.write_int32(right, 0xFFFFFFFF)
-        p.write_bytes(blink, b"\0")
-        p.write_int32(timer, 240)
+        write_blocks(p, [
+            (buffer, text.ljust(256, b"\0")),
+            (window, bytes(data)),
+            (left, struct.pack("<I", 0xFFFFFFFF)),
+            (right, struct.pack("<I", 0xFFFFFFFF)),
+            (blink, b"\0"),
+            (timer, struct.pack("<I", 240)),
+        ])
         self.queue.popleft()

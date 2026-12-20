@@ -1,6 +1,15 @@
 from .alien_codes import SACAlienCodeLocations
 from .challenge_mode import CHALLENGE_VENDOR_LOCATIONS, PROGRESSIVE_CHALLENGE_MODE
-from .cheats import CHEAT_SKILL_POINT_THRESHOLD, TRAP_DURATIONS, SACCheats, SACTraps
+from .cheats import (
+    ALL_TRAPS,
+    DAMAGE_PERCENT,
+    GADGETRON_DEBT_PERCENT,
+    TRAP_DURATIONS,
+    TRAP_LINK_RECEIVE,
+    TRAP_LINK_SEND,
+    SACCheats,
+    SACTraps,
+)
 from .clank_gadgets import (
     CLANK_GADGET_BY_CASE_ID,
     CLANK_GADGETS,
@@ -10,11 +19,13 @@ from .clank_gadgets import (
     SACProtoWeapons,
 )
 from .cutscenes import CUTSCENE_FLAGS, SACCutsceneLocations
+from .filler import ALL_FILLER, NANOTECH_XP_PERCENT, WEAPON_XP_PERCENT, SACFiller
 from .gadgetbot_challenges import GADGETBOT_CHALLENGE_FLAGS, SACGadgetbotChallengeLocations
 from .keycards import KEYCARD_BITS, KEYCARD_ITEMS, SACKeycardLocations
 from .missions import (
     CHAPTER_ENTRIES,
     MISSION_COMPLETE_NAME,
+    MISSION_CUTSCENE_GATES,
     MISSION_NAMES,
     NATIVE_FINISH_CASES,
     MissionFlag,
@@ -32,30 +43,34 @@ from .nanotech import (
 )
 from .native_functions import DebugDrawFunctions, NativeFunctions
 from .native_modules import CASE_MODULES
+from .operatives import ALL_OPERATIVES, OPTIONAL_OPERATIVES, SACOperatives
 from .option_choices import (
+    RING_LINK_BASE_DEFAULT,
+    RING_LINK_BASE_MAX,
+    RING_LINK_BASE_MIN,
     ClankSkinOptions,
     GoalOptions,
     InfobotsOptions,
     MissionsOptions,
     ProgressiveWeaponsOptions,
+    ProgressiveWrenchOptions,
     QwarkSkinOptions,
     RatchetSkinOptions,
+    RingLinkBehaviorOptions,
     SkillPointsOptions,
     WeaponLevelChecksOptions,
 )
-from .operatives import ALL_OPERATIVES, OPTIONAL_OPERATIVES, PROGRESSIVE_CHARACTER_ITEM_NAME, SACOperatives
 from .pickups import CHALLENGE_MODE_PICKUP_LOCATIONS, PICKUP_LOCATION_BY_INTERNAL, PICKUP_LOCATIONS, SACPickups
 from .planets import (
     ALL_CASES,
-    CASES_BY_OPERATIVE,
-    CASES_BY_PLANET,
     CASE_ID_TO_CASE,
     CASE_NAME_TO_CASE,
     CASE_NAME_TO_INFOBOT,
     CASE_NAME_TO_OPERATIVE,
     CASE_NAME_TO_PLANET,
+    CASES_BY_OPERATIVE,
+    CASES_BY_PLANET,
     OPERATIVE_NAMES,
-    PLANET_ACCESS_ITEM_NAME,
     PLANET_NAMES,
     PROGRESSIVE_PLANET_ITEM_NAME,
     Case,
@@ -69,6 +84,7 @@ from .skill_point_requirements import (
     HARD_SKILL_POINTS,
     NORMAL_SKILL_POINTS,
     SKILL_POINT_DIFFICULTY,
+    SKILL_POINT_NAME_TO_LOCATION,
 )
 from .skillpoints import SKILL_POINT_FLAGS, SACSkillPointLocations
 from .skins import (
@@ -78,14 +94,15 @@ from .skins import (
     QWARK_GIANT_SKINS,
     QWARK_SKINS,
     RATCHET_SKINS,
-    SKINS_BY_CHARACTER,
     SKIN_CHARACTER_STRIDE,
     SKIN_OWNED_OFFSET,
     SKIN_SAVE_OFFSET,
+    SKINS_BY_CHARACTER,
     UNSUPPORTED_RATCHET_SKIN,
 )
 from .special_challenges import SPECIAL_CHALLENGE_FLAGS, SACSpecialChallengeLocations
 from .stealth import STEALTH_CASES, STEALTH_MAX_PER_CASE, stealth_check_count, stealth_location_name
+from .text_colours import SacColours, item_colour
 from .titanium_bolts import SACTitaniumBoltLocations
 from .types import EventFlag
 from .vendor import (
@@ -98,10 +115,16 @@ from .vendor import (
     SACVendorWeapons,
     vendor_location_name,
 )
-from .vendor_unlocks import VENDOR_CASES, VENDOR_REQUIREMENT_ITEMS, VENDOR_ROW_CASES, vendor_unlocked_cases
+from .vendor_unlocks import (
+    VENDOR_CASES,
+    VENDOR_REQUIREMENT_ITEMS,
+    VENDOR_ROW_CASES,
+    VENDOR_SHOP_ITEMS,
+    vendor_unlocked_cases,
+)
 from .weapon_mods import (
-    CHALLENGE_MODS,
     CHALLENGE_MOD_IDS,
+    CHALLENGE_MODS,
     VENDOR_MODS,
     WEAPON_MODS,
     WeaponMod,
@@ -113,9 +136,12 @@ from .weapon_progression import (
     LEVELLED_INTERNALS,
     PROGRESSIVE_TO_INTERNAL,
     PROGRESSIVE_TO_UNLOCK,
+    PROGRESSIVE_WRENCH,
     TITAN_ITEMS,
     TITAN_LOCATIONS,
     UNLOCK_TO_PROGRESSIVE,
+    WRENCH_ITEMS,
+    WRENCH_MOD_ITEMS,
     checked_levels,
     level_location_name,
     max_level,
@@ -127,8 +153,8 @@ from .weapons import (
     GADGETS_FROM_WEAPON_TABLE,
     RATCHET_WEAPONS,
     SACProgressiveRatchetWeapons,
-    SACQwarkWeapons,
     SACRatchetWeapons,
+    SACRatchetWrenchWeapons,
     SACTitanWeapons,
 )
 
@@ -149,7 +175,6 @@ __all__ = [
     "CHALLENGE_MOD_IDS",
     "CHALLENGE_VENDOR_LOCATIONS",
     "CHAPTER_ENTRIES",
-    "CHEAT_SKILL_POINT_THRESHOLD",
     "CLANK_GADGETS",
     "CLANK_GADGET_BY_CASE_ID",
     "CLANK_NG_CAP",
@@ -169,6 +194,7 @@ __all__ = [
     "KEYCARD_ITEMS",
     "LEVELLED_INTERNALS",
     "MISSION_COMPLETE_NAME",
+    "MISSION_CUTSCENE_GATES",
     "MISSION_NAMES",
     "NATIVE_FINISH_CASES",
     "NG_PLUS_VENDOR_ITEMS",
@@ -178,13 +204,12 @@ __all__ = [
     "OPTIONAL_OPERATIVES",
     "PICKUP_LOCATIONS",
     "PICKUP_LOCATION_BY_INTERNAL",
-    "PLANET_ACCESS_ITEM_NAME",
     "PLANET_NAMES",
     "PROGRESSIVE_CHALLENGE_MODE",
-    "PROGRESSIVE_CHARACTER_ITEM_NAME",
     "PROGRESSIVE_PLANET_ITEM_NAME",
     "PROGRESSIVE_TO_INTERNAL",
     "PROGRESSIVE_TO_UNLOCK",
+    "PROGRESSIVE_WRENCH",
     "QWARK_GIANT_SKINS",
     "QWARK_SKINS",
     "RATCHET_CHALLENGES_BY_CASE",
@@ -192,8 +217,12 @@ __all__ = [
     "RATCHET_SKINS",
     "RATCHET_START_NANOTECH",
     "RATCHET_WEAPONS",
+    "RING_LINK_BASE_DEFAULT",
+    "RING_LINK_BASE_MAX",
+    "RING_LINK_BASE_MIN",
     "SKILL_POINT_DIFFICULTY",
     "SKILL_POINT_FLAGS",
+    "SKILL_POINT_NAME_TO_LOCATION",
     "SKINS_BY_CHARACTER",
     "SKIN_CHARACTER_STRIDE",
     "SKIN_OWNED_OFFSET",
@@ -204,13 +233,24 @@ __all__ = [
     "TITAN_ITEMS",
     "TITAN_LOCATIONS",
     "TRAP_DURATIONS",
+    "ALL_TRAPS",
+    "ALL_FILLER",
+    "DAMAGE_PERCENT",
+    "GADGETRON_DEBT_PERCENT",
+    "TRAP_LINK_RECEIVE",
+    "TRAP_LINK_SEND",
+    "NANOTECH_XP_PERCENT",
+    "WEAPON_XP_PERCENT",
     "UNLOCK_TO_PROGRESSIVE",
+    "WRENCH_ITEMS",
+    "WRENCH_MOD_ITEMS",
     "UNSUPPORTED_RATCHET_SKIN",
     "VENDOR_CASES",
     "VENDOR_LOCATIONS",
     "VENDOR_LOCATION_NAMES",
     "VENDOR_MODS",
     "VENDOR_REQUIREMENT_ITEMS",
+    "VENDOR_SHOP_ITEMS",
     "VENDOR_ROW_CASES",
     "VENDOR_WEAPONS",
     "WEAPON_MODS",
@@ -227,9 +267,13 @@ __all__ = [
     "ProgressiveWeaponsOptions",
     "QwarkSkinOptions",
     "RatchetSkinOptions",
+    "RingLinkBehaviorOptions",
+    "ProgressiveWrenchOptions",
     "SACAlienCodeLocations",
+    "SacColours",
     "SACCases",
     "SACCheats",
+    "SACFiller",
     "SACClankGadgets",
     "SACClankWeapons",
     "SACCutsceneLocations",
@@ -242,9 +286,9 @@ __all__ = [
     "SACProgressiveClankWeapons",
     "SACProgressiveRatchetWeapons",
     "SACProtoWeapons",
-    "SACQwarkWeapons",
     "SACRatchetChallengeLocations",
     "SACRatchetWeapons",
+    "SACRatchetWrenchWeapons",
     "SACSkillPointLocations",
     "SACSpecialChallengeLocations",
     "SACTitanWeapons",
@@ -258,6 +302,7 @@ __all__ = [
     "checked_levels",
     "enabled_challenge_mods",
     "enabled_mods",
+    "item_colour",
     "level_location_name",
     "max_level",
     "nanotech_levels",

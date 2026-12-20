@@ -14,7 +14,7 @@ from ..constants import (
     SKILL_POINT_DIFFICULTY,
     MissionsOptions,
 )
-from ..options import enabled_operatives
+from ..options import OmniKey, enabled_operatives
 
 if TYPE_CHECKING:
     from ..options import SecretAgentClankOptions
@@ -44,6 +44,8 @@ class SACLocationType(Enum):
     WEAPON_LEVEL = auto()
     NANOTECH = auto()
     STEALTH_TAKEDOWN = auto()
+    OMNI_KEY = auto()
+    TREEHOUSE_CHALLENGE = auto()
 
 
 _REGION_TYPE_ORDER: tuple[SACLocationType, ...] = (
@@ -53,6 +55,7 @@ _REGION_TYPE_ORDER: tuple[SACLocationType, ...] = (
     SACLocationType.MISSION, SACLocationType.SKILL_POINT, SACLocationType.CUTSCENE,
     SACLocationType.KEYCARD, SACLocationType.ALIEN_CODE,
     SACLocationType.VENDOR, SACLocationType.MOD_VENDOR, SACLocationType.TITAN_VENDOR,
+    SACLocationType.OMNI_KEY,
 )
 
 
@@ -70,6 +73,10 @@ class SACLocation:
     def available(self, options: "SecretAgentClankOptions") -> bool:
         """Whether this location exists at all under the given options (the category toggles)."""
         match self.type:
+            case SACLocationType.TREEHOUSE_CHALLENGE:
+                return options.treehouse_challenges_enabled
+            case SACLocationType.OMNI_KEY:
+                return options.omni_key.value == OmniKey.option_location
             case SACLocationType.VENDOR:
                 return self.name not in NG_PLUS_VENDOR_LOCATIONS or bool(options.ng_plus.value)
             case SACLocationType.GADGET_PICKUP:

@@ -1,8 +1,8 @@
-"""Timed native cheats, resolved from the current module rather than fixed RAM."""
 import struct
 import time
 
-from ..constants import TRAP_DURATIONS, SACTraps
+from ..constants import GADGETRON_DEBT_PERCENT, TRAP_DURATIONS, SACTraps
+from .address_maps import BOLTS_ADDRESS
 from .case_menu import ee_pointer
 
 TRAP_BITS = {
@@ -75,14 +75,22 @@ class Traps:
         current = self.pine.read_int32(address)
         new_bits = bits & ~self.managed
         original = (self.original & ~new_bits) | (current & new_bits)
+        writes = [(address, current | bits)]
         if timer is not None:
-            self.pine.write_int32(timer, 360)
-        self.pine.write_int32(address, current | bits)
+            writes.insert(0, (timer, 360))
+        self.pine.batch_write_int32(writes)
         self.original = original
         self.managed |= bits
         self.remaining[name] = self.remaining.get(name, 0) + self.durations.get(name, 30)
         self.last_tick = self.clock()
         return True
+
+    def gadgetron_debt(self):
+        """Take GADGETRON_DEBT_PERCENT of the player's bolts, rounded down. Returns how many were taken."""
+        bolts = self.pine.read_int32(BOLTS_ADDRESS)
+        debt = bolts * GADGETRON_DEBT_PERCENT // 100
+        self.pine.write_int32(BOLTS_ADDRESS, bolts - debt)
+        return debt
 
     def grant_ratchet_pack(self, symbols):
         """Switch the Ratchet Pack cheat on; the player can still toggle it off."""
@@ -132,9 +140,10 @@ class Traps:
         expired = self.managed & ~active
         current = self.pine.read_int32(address)
         switching = TRAP_BITS[SACTraps.WEAPON_SWITCHING]
+        writes = [(address, (current & ~expired) | (self.original & expired) | active)]
         if active & switching and not current & switching:
-            self.pine.write_int32(self.switching_timer(symbols), 360)
-        self.pine.write_int32(address, (current & ~expired) | (self.original & expired) | active)
+            writes.insert(0, (self.switching_timer(symbols), 360))
+        self.pine.batch_write_int32(writes)
         self.remaining = {name: seconds for name, seconds in remaining.items() if seconds > 0}
         self.managed = active
         self.original &= active
