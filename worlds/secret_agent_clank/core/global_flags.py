@@ -1,4 +1,3 @@
-"""Resolve the current save's flag bytes from GLOBAL_GetFlag, read-only."""
 import struct
 from collections import Counter
 
@@ -36,10 +35,10 @@ class GlobalFlags:
 
     def bind(self, symbols):
         self.pointer_address = None
-        address = symbols.get('GLOBAL_GetFlag__FUiUc')
+        address = symbols.get("GLOBAL_GetFlag__FUiUc")
         if address is None:
             return False
-        w = struct.unpack('<7I', self.pine.read_bytes(address, 28))
+        w = struct.unpack("<7I", self.pine.read_bytes(address, 28))
         if (w[0] & 0xFFFF0000 != 0x3C020000 or w[1] != 0x30A500FF
                 or w[2] & 0xFFFF0000 != 0x8C430000
                 or w[3:] != (0x00641821, 0x906204E0, 0x03E00008, 0x00451024)):

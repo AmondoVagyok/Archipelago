@@ -1,7 +1,5 @@
-"""Ratchet arena challenge locations.
-
-Win counters are resolved at runtime from the native arena table, which lists
-each case's five challenges consecutively in the order given here.
+"""Win counters are resolved at runtime from the native arena table, which lists
+each case's five prison challenges followed by its Treehouse challenge.
 """
 from dataclasses import dataclass
 
@@ -73,4 +71,15 @@ RATCHET_CHALLENGES_BY_CASE: dict[str, tuple[str, ...]] = {
         SACRatchetChallengeLocations.MAX_SECURITY_CELLS_SPEAK_SOFTLY_AND,
         SACRatchetChallengeLocations.MAX_SECURITY_CELLS_MEGA_CHALLENGE_CELLBLOCK,
     ),
+}
+
+
+# TreeHouse_ArenaLauncher starts challenge index 5 in modules 3, 9, 14, 21 and 25.
+_TREEHOUSE_PREFIX = "High Impact Treehouse (Special Missions) - High Impact Treehouse: "
+TREEHOUSE_CHALLENGES = {
+    SACCases.MAX_SECURITY_CELLS: _TREEHOUSE_PREFIX + "Jail House Evolution",
+    SACCases.THE_MESS_HALL: _TREEHOUSE_PREFIX + "Smorgasbord",
+    SACCases.THE_EXERCISE_YARD: _TREEHOUSE_PREFIX + "Overkill",
+    SACCases.THE_SHOWERS: _TREEHOUSE_PREFIX + "Wet",
+    SACCases.PRISON_BREAKOUT: _TREEHOUSE_PREFIX + "B - Mine?",
 }

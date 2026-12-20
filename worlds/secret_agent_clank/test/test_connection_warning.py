@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -41,7 +42,7 @@ class ConnectionWarningTests(unittest.TestCase):
         cpu.run(self.warning.entry, stop=self.render + 8, stubs={self.show: show})
         self.assertEqual(cpu.r[m.SP], sp - 32)
         self.assertEqual(cpu.r[m.RA], ra)
-        self.assertEqual(int.from_bytes(self.p.read_bytes(sp - 16, 8), 'little'), ra)
+        self.assertEqual(int.from_bytes(self.p.read_bytes(sp - 16, 8), "little"), ra)
         return cpu.calls
 
     def test_client_loss_expires_and_warning_repeats_until_reconnected(self):
@@ -58,7 +59,7 @@ class ConnectionWarningTests(unittest.TestCase):
 
     def test_changed_code_rejects_heartbeat_write(self):
         self.p.write_int32(self.warning.entry, 0)
-        with self.assertRaisesRegex(RuntimeError, 'code changed'):
+        with self.assertRaisesRegex(RuntimeError, "code changed"):
             self.warning.refresh(True)
         self.assertEqual(self.p.read_int32(self.warning.heartbeat), 0)
 
@@ -82,10 +83,10 @@ class ConnectionWarningTests(unittest.TestCase):
                 self.assertEqual(cpu.calls, [self.show] if heartbeat == 0 else [])
 
     def test_prepare_accepts_retail_lui_but_rejects_unexpected_instructions(self):
-        symbols = {'HUD_ShowOneLiner__FPCcbi': self.show, 'HUD_RenderOneLiner__Fv': self.render}
-        with patch('worlds.secret_agent_clank.core.patches.connection_warning.triangle_storage',
+        symbols = {"HUD_ShowOneLiner__FPCcbi": self.show, "HUD_RenderOneLiner__Fv": self.render}
+        with patch("worlds.secret_agent_clank.core.patches.connection_warning.triangle_storage",
                    side_effect=fake_storage(0x150000, bytes(352))), patch(
-                   'worlds.secret_agent_clank.core.patches.connection_warning.ItemNotifications') as notifications:
+                   "worlds.secret_agent_clank.core.patches.connection_warning.ItemNotifications") as notifications:
             notifications.return_value.bind.return_value = True
             notifications.return_value.binding = (0, 0, self.cooldown)
             for high in (0x53, 0x60):
@@ -95,23 +96,23 @@ class ConnectionWarningTests(unittest.TestCase):
                 self.assertEqual(edits[-1].original, original)
                 self.assertEqual(self.p.read_bytes(self.render, 8), original)
             self.p.write_bytes(self.render, packed([0x27BDFFE0, m.jr(m.RA)]))
-            with self.assertRaisesRegex(RuntimeError, 'render prologue changed'):
+            with self.assertRaisesRegex(RuntimeError, "render prologue changed"):
                 self.warning.prepare(symbols, SimpleNamespace(patches=[], extra_ranges=[]))
             self.assertIsNone(self.warning.heartbeat)
 
     def test_prepare_fits_shared_storage_and_rejects_overlap(self):
-        symbols = {'HUD_ShowOneLiner__FPCcbi': self.show, 'HUD_RenderOneLiner__Fv': self.render}
+        symbols = {"HUD_ShowOneLiner__FPCcbi": self.show, "HUD_RenderOneLiner__Fv": self.render}
         self.p.write_bytes(self.render, self.original)
         hooks = SimpleNamespace(patches=[], extra_ranges=[])
-        with patch('worlds.secret_agent_clank.core.patches.connection_warning.triangle_storage',
+        with patch("worlds.secret_agent_clank.core.patches.connection_warning.triangle_storage",
                    side_effect=fake_storage(0x150000, bytes(352))), patch(
-                   'worlds.secret_agent_clank.core.patches.connection_warning.ItemNotifications') as notifications:
+                   "worlds.secret_agent_clank.core.patches.connection_warning.ItemNotifications") as notifications:
             notifications.return_value.bind.return_value = True
             notifications.return_value.binding = (0, 0, self.cooldown)
             edits = self.warning.prepare(symbols, hooks)
             self.assertLessEqual(max(x.address + len(x.replacement) for x in edits), 0x150000 + 352)
             hooks.patches = edits
-            with self.assertRaisesRegex(RuntimeError, 'occupied'):
+            with self.assertRaisesRegex(RuntimeError, "occupied"):
                 self.warning.prepare(symbols, hooks)
 
 
@@ -120,9 +121,8 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
         context = SACContext.__new__(SACContext)
         context._stealth_load_task = None
         context._worker = SimpleNamespace(request=AsyncMock())
-        with patch.object(SACContext.__bases__[-1], 'connection_closed', new_callable=AsyncMock) as closed:
+        with patch.object(SACContext.__bases__[-1], "connection_closed", new_callable=AsyncMock) as closed:
             await context.connection_closed()
         closed.assert_awaited_once()
-        import asyncio
         await asyncio.sleep(0)
         context._worker.request.assert_awaited_once_with("ap_connected", False)

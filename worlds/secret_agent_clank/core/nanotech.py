@@ -1,4 +1,4 @@
-"""Read-only Clank and Ratchet progression; never awards checks or changes XP."""
+import itertools
 import struct
 from bisect import bisect_right
 from dataclasses import dataclass
@@ -41,31 +41,32 @@ def read_nanotech(pine, symbols, operative):
     if save % 4 or not 0x100000 <= save <= 0x2000000 - native.save_offset - 4:
         raise ValueError(f"{operative} save pointer is not initialized")
     # Each operative's branch indexes its two row counts by min(challenge mode, 1).
-    high = pine.read_int32(getter + native.cap_upper[0])
-    low = pine.read_int32(getter + native.cap_lower[0])
+    high, low, load = pine.batch_read_int32(
+        [getter + native.cap_upper[0], getter + native.cap_lower[0], getter + native.cap_load])
     if (high & 0xFFFF0000 != native.cap_upper[1] or low & 0xFFFF0000 != native.cap_lower[1]
-            or pine.read_int32(getter + native.cap_load) != 0x8C620000):
+            or load != 0x8C620000):
         raise ValueError(f"{operative} cap getter layout changed")
     cap_address = ((high & 65535) << 16) + ((low & 65535) - (65536 if low & 32768 else 0))
     if cap_address % 4 or not 0x100000 <= cap_address <= 0x1FFFFF8:
         raise ValueError(f"Invalid {operative} cap table")
-    counts = struct.unpack('<2I', pine.read_bytes(cap_address, 8))
+    counts = struct.unpack("<2I", pine.read_bytes(cap_address, 8))
     if not all(1 <= count <= 71 for count in counts):
         raise ValueError(f"{operative} cap counts are outside the verified table")
-    rows = list(struct.iter_unpack('<3I', pine.read_bytes(table, 71 * 12)))
+    rows = list(struct.iter_unpack("<3I", pine.read_bytes(table, 71 * 12)))
     if (len(rows) != 71 or any(index != i or hp != native.start + i for i, (index, xp, hp) in enumerate(rows))
-            or rows[0][1] != 0 or any(a[1] >= b[1] for a, b in zip(rows, rows[1:]))):
+            or rows[0][1] != 0 or any(a[1] >= b[1] for a, b in itertools.pairwise(rows))):
         raise ValueError(f"{operative} progression table changed")
-    xp, ng = pine.read_int32(save + native.save_offset), pine.read_int32(save + 0xED4)
+    xp, ng = pine.batch_read_int32([save + native.save_offset, save + 0xED4])
     if xp > 0x7FFFFFFF or ng > 2:
         raise ValueError("Invalid saved XP or challenge mode")
     count = counts[min(ng, 1)]
     index = min(bisect_right([row[1] for row in rows], xp) - 1, count - 1)
-    hud_address = symbols.get('HUD_g_CurrentMaxHealth')
-    hud = struct.unpack('<f', pine.read_bytes(hud_address, 4))[0] if hud_address else None
+    hud_address = symbols.get("HUD_g_CurrentMaxHealth")
+    hud = struct.unpack("<f", pine.read_bytes(hud_address, 4))[0] if hud_address else None
     if pine.batch_read_int32(addresses) != before or pine.read_int32(pointer) != save:
         raise ValueError("Level changed during read; try again after loading")
-    return dict(module=before[0], saved_xp=xp, challenge_mode=ng, xp_nanotech=rows[index][2],
-                ng_cap=rows[counts[0] - 1][2], ng_plus_cap=rows[counts[1] - 1][2],
-                next_xp=rows[index + 1][1] if index + 1 < count else None,
-                hud_max=hud)
+    return {"module": before[0], "saved_xp": xp, "xp_address": save + native.save_offset,
+                "level_xp": rows[index][1], "challenge_mode": ng, "xp_nanotech": rows[index][2],
+                "ng_cap": rows[counts[0] - 1][2], "ng_plus_cap": rows[counts[1] - 1][2],
+                "next_xp": rows[index + 1][1] if index + 1 < count else None,
+                "hud_max": hud}

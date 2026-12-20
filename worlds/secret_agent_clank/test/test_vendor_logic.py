@@ -6,26 +6,36 @@ from BaseClasses import CollectionState
 from rule_builder.rules import Has
 from test.general import setup_multiworld
 
-from ..constants import SACClankGadgets, VENDOR_CASES
+from ..client.vendor_scouts import VendorScouts
+from ..constants import VENDOR_CASES, SACCases, SACClankGadgets, SACRatchetWeapons, SACVendor
+from ..core import Core
+from ..core.patches import VendorCatalog
 from ..vendor_logic import VendorLogic, export_vendor_rules
 from ..world import SecretAgentClankWorld
-from ..client.vendor_scouts import VendorScouts
-from ..core.patches import VendorCatalog
-from ..core import Core
-from .test_runtime import Memory
+from .test_runtime import TEST_BUILD, Memory
 
 
 class VendorLogicTests(unittest.TestCase):
+    def test_open_shop_shows_ratchet_stock_without_pda(self):
+        mw = setup_multiworld(SecretAgentClankWorld, seed=12345, options={"infobots": "cases"})
+        logic = VendorLogic(export_vendor_rules(mw.worlds[1]))
+        names = [item.name for item in mw.get_items()
+                 if item.name not in (SACRatchetWeapons.RATCHETPDA, SACCases.THE_SHOWERS)]
+        offer = SACVendor.THE_SHOWERS_PORK_BOMB_GUN_WAR_PIGS
+        self.assertNotIn(offer, logic.available(names))
+        names.append(SACCases.THE_SHOWERS)
+        self.assertIn(offer, logic.available(names))
+
     def test_exported_rules_match_reachability_across_inventory_changes(self):
-        for mode in range(4):
+        for mode in ("cases", "progressive_planet"):
             for progressive in range(3):
                 with self.subTest(mode=mode, progressive=progressive):
                     mw = setup_multiworld(SecretAgentClankWorld, seed=12345, options={
-                        'infobots': mode, 'progressive_weapons': progressive,
-                        'all_missions': 1, 'all_cutscenes': True,
-                        'ng_plus': 1, 'progressive_challenge_mode': True})
+                        "infobots": mode, "progressive_weapons": progressive,
+                        "all_missions": 1, "all_cutscenes": True,
+                        "ng_plus": 1, "progressive_challenge_mode": True})
                     world = mw.worlds[1]
-                    data = json.loads(json.dumps(world.fill_slot_data()['vendor_rules']))
+                    data = json.loads(json.dumps(world.fill_slot_data()["vendor_rules"]))
                     logic = VendorLogic(data)
                     locations = [loc for loc in mw.get_locations(1) if loc.name in VENDOR_CASES]
                     state = CollectionState(mw)
@@ -56,24 +66,24 @@ class VendorLogicTests(unittest.TestCase):
         names = [item.name for item in mw.itempool] + [item.name for item in mw.precollected_items[1]]
         names = [name for name in names if name != SACClankGadgets.JETBOOTS]
         self.assertNotIn(loc.name, logic.available(names))
-        self.assertIn(loc.name, logic.available(names + [SACClankGadgets.JETBOOTS]))
-        core = Core(Memory())
+        self.assertIn(loc.name, logic.available([*names, SACClankGadgets.JETBOOTS]))
+        core = Core(Memory(), permanent_build=TEST_BUILD)
         core.vendor_logic = logic
         core.apply_inventory(ratchet={}, clank={}, received_names=names)
         self.assertNotIn(loc.name, core.native_runtime.available_vendor_locations)
-        core.apply_inventory(ratchet={}, clank={}, received_names=names + [SACClankGadgets.JETBOOTS])
+        core.apply_inventory(ratchet={}, clank={}, received_names=[*names, SACClankGadgets.JETBOOTS])
         self.assertIn(loc.name, core.native_runtime.available_vendor_locations)
 
     def test_location_filter_and_scouts_preserve_individual_offers(self):
         p = Memory()
         catalog = VendorCatalog(p)
-        catalog.location_descriptors = [(0x120007, 'base', 1), (0x12000F, 'titan', 3)]
+        catalog.location_descriptors = [(0x120007, "base", 1), (0x12000F, "titan", 3)]
         p.batch_write_int8([(0x130000, 2)])  # Already purchased transaction flag.
-        for available, expected in ((set(), (255, 255)), ({'base'}, (1, 255)),
-                                    ({'titan'}, (255, 3)), ({'base', 'titan'}, (1, 3))):
+        for available, expected in ((set(), (255, 255)), ({"base"}, (1, 255)),
+                                    ({"titan"}, (255, 3)), ({"base", "titan"}, (1, 3))):
             catalog.sync_locations(available)
             self.assertEqual(tuple(p.batch_read_int8([0x120007, 0x12000F])), expected)
             self.assertEqual(p.read_int8(0x130000), 2)
-            scouts = VendorScouts({'base': 1, 'titan': 2})
-            self.assertEqual(scouts.request({1, 2}, vendor_locations=available)['locations'],
-                             sorted({'base': 1, 'titan': 2}[name] for name in available))
+            scouts = VendorScouts({"base": 1, "titan": 2})
+            self.assertEqual(scouts.request({1, 2}, vendor_locations=available)["locations"],
+                             sorted({"base": 1, "titan": 2}[name] for name in available))

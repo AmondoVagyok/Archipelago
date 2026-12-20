@@ -1,5 +1,10 @@
+import io
+import json
+import os
 import struct
 import unittest
+import zipfile
+import zlib
 from pathlib import Path
 
 from ..constants import (
@@ -10,9 +15,15 @@ from ..constants import (
     SKIN_OWNED_OFFSET,
     SKIN_SAVE_OFFSET,
 )
-from ..core.patches import packed
+from ..constants.option_choices import RatchetSkinOptions
 from ..core import RuntimeSymbols, Skins
+from ..core.patches import packed
+from ..core.patches.bindings import decode_binding
+from ..core.patches.snr2 import SNR2Module, resident_exports
 from ..options import ClankSkin, QwarkSkin, RatchetSkin
+from ..patcher.filenames import EXECUTABLE, IMAGE_ARCHIVE
+from ..patcher.iso import ISOImage
+from ..patcher.ratchet_actors import add_ratchet_actors
 from .bases import SecretAgentClankTestBase
 from .mips_cpu import CPU
 from .test_runtime import Memory
@@ -98,9 +109,68 @@ class SkinTests(unittest.TestCase):
                 p, skins = self.fixture()
                 skins.configure({f"{character}_skin": value})
                 skins.sync()
-                self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET + offset), value)
+                expected = 7 if value == RatchetSkinOptions.ROBO_RATCHET else value
+                self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET + offset), expected)
                 if character == "qwark":
                     self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET + 0x9C), value + 4)
+
+    @unittest.skipUnless(os.getenv("SAC_TEST_ISO"), "Requires local ISO")
+    def test_added_actors_have_raw_deflate_streams(self):
+        with Path(os.environ["SAC_TEST_ISO"]).open("rb") as stream:
+            data = add_ratchet_actors(ISOImage(stream).read_file(IMAGE_ARCHIVE))
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for folder in ("Klunk", "Agent"):
+                info = archive.getinfo(f"Actors/{folder}Ratchet/KlunkRatchet.san.cooked")
+                self.assertEqual(info.compress_type, zipfile.ZIP_DEFLATED)
+                start = info.header_offset + 30 + sum(struct.unpack_from("<HH", data, info.header_offset + 26))
+                actor = zlib.decompress(data[start:start + info.compress_size], -15)
+                self.assertEqual(actor, archive.read(info))
+                self.assertEqual(actor[:4], b"FORM")
+
+    def test_robo_ratchet_uses_menu_slot_seven(self):
+        p, skins = self.fixture()
+        skins.configure({"ratchet_skin": RatchetSkin.from_any("robo_ratchet").value})
+        skins.sync()
+        skins.sync()
+        self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 7)
+        skins.configure({})
+        skins.sync()
+        self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 1)
+
+    @unittest.skipUnless(os.getenv("SAC_TEST_ISO") and os.getenv("SAC_TEST_BUILD"), "Requires local build")
+    def test_compiled_cosmetics(self):
+        folder = Path(os.environ["SAC_TEST_BUILD"])
+        records = json.loads((folder / "data/sac-runtime.json").read_text())["modules"]
+        with Path(os.environ["SAC_TEST_ISO"]).open("rb") as stream:
+            imports = resident_exports(ISOImage(stream).read_file(EXECUTABLE))
+        base = 0x400000
+        for module in (3, 4, 20, 28):
+            loaded, symbols = SNR2Module((folder / f"module-{module}.rel").read_bytes()).relocate(base, imports)
+            p, skins = self.fixture()
+            p.write_bytes(base, loaded)
+            for field, recipe in records[str(module)]["objects"]["skins"].items():
+                if field != "pointer_address":
+                    setattr(skins, field, decode_binding(recipe, base))
+            for choice in (0, 26, 27):
+                skins.configure({"ratchet_skin": choice})
+                skins.sync_config()
+                cpu = CPU(p)
+                cpu.r[4] = 7
+                cpu.run(symbols["IsSkinUnlocked__F12SPHeroSkinId"])
+                self.assertEqual(cpu.r[2], int(bool(choice)))
+                pointer = decode_binding(records[str(module)]["objects"]["skins"]["pointer_address"], base)
+                p.write_int32(pointer, 0x200000)
+                p.write_int32(0x200000 + SKIN_OWNED_OFFSET, ALL_SKINS_MASK)
+                p.write_int8(0x200000 + SKIN_SAVE_OFFSET, 7)
+                load = symbols["HEROSKIN_LoadSelectedSpecilaSkin__Fv"]
+                cpu = CPU(p)
+                cpu.r[3] = 0x200000 + SKIN_SAVE_OFFSET - 0x1900
+                cpu.run(load + 0x38, stop=load + 0x40)
+                self.assertEqual(cpu.r[3], 7 if choice else 1)
+            if module != 3:
+                update = symbols["GadgetBot_Update__FP4Mobyf"]
+                self.assertEqual(p.read_bytes(update + 0x270, 20),
+                                 packed([0x3C02FFFF, 0x24050003, 0x3442FFFF, 0x24040003, 0xAE42006C]))
 
     def test_invalid_choices_and_save_pointers_do_not_write(self):
         p, skins = self.fixture()
@@ -133,7 +203,7 @@ class SkinTests(unittest.TestCase):
         skins.configure({"ratchet_skin": 7})
         skins.sync()
         self.assertEqual(p.read_int8(0x200000 + SKIN_SAVE_OFFSET), 1)
-        self.assertNotIn("robo_ratchet", RatchetSkin.options)
+        self.assertNotEqual(RatchetSkin.options["robo_ratchet"], 7)
         self.assertEqual(ALL_SKINS_MASK & (1 << 7), 0)
 
     def test_sync_repairs_robo_ratchet_even_on_initialized_saves(self):
@@ -277,4 +347,5 @@ class SkinGenerationTests(SecretAgentClankTestBase):
 
     def test_slot_data_contains_cosmetic_choices(self):
         data = self.multiworld.worlds[1].fill_slot_data()
+        self.assertEqual({key for key in data if key.endswith("_skin")}, {"clank_skin", "ratchet_skin", "qwark_skin"})
         self.assertEqual((data["clank_skin"], data["ratchet_skin"], data["qwark_skin"]), (17, 10, 21))

@@ -10,6 +10,7 @@ RATCHET_SKINS = {
     "kung_fu_ratchet": R.KUNG_FU_RATCHET,
     "zombie_ratchet": R.ZOMBIE_RATCHET,
     "dan": R.DAN,
+    "robo_ratchet": R.ROBO_RATCHET,
 }
 CLANK_SKINS = {
     "suit": C.SUIT,

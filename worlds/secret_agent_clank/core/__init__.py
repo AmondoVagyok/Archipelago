@@ -3,13 +3,13 @@ from .bolt_rewards import MAX_BOLTS, MAX_BOLTS_PER_PACK, BoltRewards, reward_bal
 from .case_menu import CASE_LABELS, CaseMenu
 from .core import Core
 from .global_flags import module_counts
-from .inventories import CaseInventory, ItemInventory
+from .inventories import CaseInventory
 from .main_menu import MainMenuNotice, is_main_menu
 from .mission_failure import MissionFailure
 from .nanotech import read_nanotech
 from .native_runtime import NativeRuntime
 from .notifications import ItemNotifications, death_sent_text, death_text, receipt_text, sent_text
-from .player import ActivePlayer, CharacterState
+from .player import ActivePlayer
 from .skill_points import SkillPointState
 from .skins import Skins
 from .stealth import END, StealthState
@@ -30,9 +30,7 @@ __all__ = [
     "BoltRewards",
     "CaseInventory",
     "CaseMenu",
-    "CharacterState",
     "Core",
-    "ItemInventory",
     "ItemNotifications",
     "MainMenuNotice",
     "MissionFailure",

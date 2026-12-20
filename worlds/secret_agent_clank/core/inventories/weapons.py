@@ -1,24 +1,13 @@
-"""Shared native GadgetData array for Ratchet and Clank weapons, tools and abilities."""
-from typing import TYPE_CHECKING
-
 from ...constants import WEAPON_ORDER
-
-if TYPE_CHECKING:
-    from ...pypine import Pine
+from ...pypine import Pine
 
 WEAPON_STRUCT_SIZE: int = 0x74
 
-_OFFSET_NAME_PTR     = 0x00
-_OFFSET_CATEGORY     = 0x04
-_OFFSET_CURRENT_AMMO = 0x60
-_OFFSET_OWNED_FLAG   = 0x70
-
-_OFFSET_MOD_SLOTS = 0x68
-MOD_SLOT_COUNT    = 3
+_OFFSET_OWNED_FLAG = 0x70
 
 
 class WeaponAddresses:
-    def __init__(self, base: int, pine: "Pine") -> None:
+    def __init__(self, base: int, pine: Pine) -> None:
         self.base = base
         self.pine = pine
 
@@ -26,7 +15,7 @@ class WeaponAddresses:
         return f"WeaponAddresses(base=0x{self.base:X})"
 
 
-def build_weapons(array_base: int | None, pine: "Pine") -> dict[str, WeaponAddresses]:
+def build_weapons(array_base: int | None, pine: Pine) -> dict[str, WeaponAddresses]:
     if array_base is None:
         return {}
     weapons: dict[str, WeaponAddresses] = {}
@@ -37,9 +26,9 @@ def build_weapons(array_base: int | None, pine: "Pine") -> dict[str, WeaponAddre
 
 
 class WeaponInventory:
-    """Owned flags for the GadgetData array, with the same interface as ItemInventory."""
+    """Owned flags for the GadgetData array."""
 
-    def __init__(self, pine: "Pine") -> None:
+    def __init__(self, pine: Pine) -> None:
         self.pine = pine
         self.weapons: dict[str, WeaponAddresses] = {}
         self._raw_owned: dict[str, int] = {}
@@ -70,7 +59,7 @@ class WeaponInventory:
         """Baseline a newly bound table without inventing pickup events."""
         if self.weapons:
             values = self.pine.batch_read_int32([w.base + _OFFSET_OWNED_FLAG for w in self.weapons.values()])
-            self._raw_owned = {name: int(bool(value)) for name, value in zip(self.weapons, values)}
+            self._raw_owned = {name: int(bool(value)) for name, value in zip(self.weapons, values, strict=True)}
 
     def check(self) -> list[str]:
         if not self.weapons:
@@ -79,7 +68,7 @@ class WeaponInventory:
         addrs = [self.weapons[name].base + _OFFSET_OWNED_FLAG for name in names]
         values = self.pine.batch_read_int32(addrs)
         changed: list[str] = []
-        for name, value in zip(names, values):
+        for name, value in zip(names, values, strict=True):
             owned = 1 if value else 0
             if owned and not self._raw_owned.get(name):
                 changed.append(name)

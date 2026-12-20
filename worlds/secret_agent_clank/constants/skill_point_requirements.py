@@ -1,7 +1,6 @@
 from .operatives import SACOperatives
 from .option_choices import SkillPointsOptions
-from .skillpoints import SACSkillPointLocations as SP, SKILL_POINT_FLAGS
-
+from .skillpoints import SKILL_POINT_FLAGS, SACSkillPointLocations as SP  # noqa: N814 - short alias for a long table
 
 EASY_SKILL_POINTS = frozenset({
     SP.GONDOLA_ASCENT_STEEL_RAIN,
@@ -58,6 +57,10 @@ SKILL_POINT_DIFFICULTY = {
     **dict.fromkeys(EASY_SKILL_POINTS, SkillPointsOptions.EASY),
     **dict.fromkeys(NORMAL_SKILL_POINTS, SkillPointsOptions.NORMAL),
     **dict.fromkeys(HARD_SKILL_POINTS, SkillPointsOptions.HARD),
+}
+
+SKILL_POINT_NAME_TO_LOCATION: dict[str, str] = {
+    location.split("Skill Point: ", 1)[1]: location for location in SKILL_POINT_FLAGS
 }
 
 EXTRA_SKILL_POINT_OPERATIVES: dict[str, frozenset[str]] = {

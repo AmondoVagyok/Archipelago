@@ -2,6 +2,7 @@ import unittest
 
 from ..constants import TITAN_LOCATIONS, WEAPON_ORDER
 from ..core.patches import LocationHooks, Progression, TitanVendor, jump
+from .compiled_memory import load_plan
 from .test_runtime import Memory
 
 
@@ -24,7 +25,7 @@ class TitanTests(unittest.TestCase):
         p.write_bytes = lambda address, data: p.data.__setitem__(slice(address, address + len(data)), data)
         h.patches = edits
         h.reported = set(checked)
-        h._install_plan()
+        load_plan(h)
         return p, h
 
     def execute(self, p, start, regs):
@@ -36,23 +37,35 @@ class TitanTests(unittest.TestCase):
             imm = w & 65535
             previous = pending
             pending = None
-            if not w: pass
-            elif op == 15: regs[rt] = imm << 16
-            elif op == 13: regs[rt] = regs[rs] | imm
-            elif op == 0 and w & 63 == 33: regs[(w >> 11) & 31] = regs[rs] + regs[rt]
-            elif op == 36: regs[rt] = p.read_int8(regs[rs] + imm)
-            elif op == 35: regs[rt] = p.read_int32(regs[rs] + imm)
-            elif op == 40: p.batch_write_int8([(regs[rs] + imm, regs[rt])])
-            elif op == 9: regs[rt] = regs[rs] + imm
+            if not w:
+                pass
+            elif op == 15:
+                regs[rt] = imm << 16
+            elif op == 13:
+                regs[rt] = regs[rs] | imm
+            elif op == 0 and w & 63 == 33:
+                regs[(w >> 11) & 31] = regs[rs] + regs[rt]
+            elif op == 36:
+                regs[rt] = p.read_int8(regs[rs] + imm)
+            elif op == 35:
+                regs[rt] = p.read_int32(regs[rs] + imm)
+            elif op == 40:
+                p.batch_write_int8([(regs[rs] + imm, regs[rt])])
+            elif op == 9:
+                regs[rt] = regs[rs] + imm
             elif op == 4:
                 pending = pc + 4 + 4 * imm if regs[rs] == regs[rt] else pc + 8
-            elif op == 2: pending = (w & 0x3FFFFFF) << 2
-            elif op == 0 and w & 63 == 8: pending = regs[rs]
-            else: self.fail(hex(w))
+            elif op == 2:
+                pending = (w & 0x3FFFFFF) << 2
+            elif op == 0 and w & 63 == 8:
+                pending = regs[rs]
+            else:
+                self.fail(hex(w))
             pc = previous if previous is not None else pc + 4
             if previous is not None and not start <= pc < start + 56:
                 return pc
         self.fail("Routine did not return")
+        return None
 
     def test_offer_and_record_are_independent_of_gameplay_level(self):
         for flag in (0, 2, 3, 4):
@@ -64,7 +77,8 @@ class TitanTests(unittest.TestCase):
             regs[17], regs[18], regs[20], regs[31] = 0x400000, 2, 3, 0x200644
             target = self.execute(p, 0x100164 + 28, regs)
             self.assertEqual(target, 0x20064C if flag == 3 else 0x20068C)
-            if flag == 3: self.assertEqual(regs[5], 123)
+            if flag == 3:
+                self.assertEqual(regs[5], 123)
             regs = [0] * 32
             regs[4] = 2
             self.assertEqual(self.execute(p, 0x100164 + 80, regs), 0x100338)

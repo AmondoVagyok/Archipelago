@@ -6,17 +6,18 @@ from BaseClasses import CollectionState
 from test.general import setup_multiworld
 
 from ..constants import (
-    CASES_BY_OPERATIVE,
     CASE_NAME_TO_INFOBOT,
+    CASES_BY_OPERATIVE,
     UNLOCK_TO_PROGRESSIVE,
     SACCases,
     SACClankGadgets,
-    SACOperatives as Ops,
     SACOperatives,
+    SACOperatives as Ops,
 )
 from ..core import RuntimeSymbols, read_nanotech
 from ..core.patches import Progression
 from ..rules import CLANK_ENEMY_CASES
+from ..rules.nanotech import nanotech_cases_required, ratchet_nanotech_cases_required
 from ..world import SecretAgentClankWorld
 from .test_runtime import Memory
 
@@ -80,10 +81,10 @@ class NanotechTests(unittest.TestCase):
     def test_generation_caps_and_disabled(self):
         for ng, count in ((0, 45), (1, 70), (2, 70)):
             mw = setup_multiworld(SecretAgentClankWorld, options={"ng_plus": ng, "nanotech_checks": True})
-            locations = [l for l in mw.get_locations(1) if l.name.startswith("Clank Nanotech Level")]
+            locations = [loc for loc in mw.get_locations(1) if loc.name.startswith("Clank Nanotech Level")]
             self.assertEqual(len(locations), count)
         mw = setup_multiworld(SecretAgentClankWorld)
-        self.assertFalse(any(l.name.startswith("Clank Nanotech Level") for l in mw.get_locations(1)))
+        self.assertFalse(any(loc.name.startswith("Clank Nanotech Level") for loc in mw.get_locations(1)))
 
     def test_clank_access_required_and_clank_always_enabled(self):
         mw = setup_multiworld(SecretAgentClankWorld, options={"infobots": "cases", "nanotech_checks": True})
@@ -94,10 +95,12 @@ class NanotechTests(unittest.TestCase):
         self.assertFalse(location.can_reach(state))
         mw = setup_multiworld(SecretAgentClankWorld, options={
             "goal": "qwark_opera", "operatives": {"Ratchet": 1, "Qwark": 1}, "nanotech_checks": True})
-        self.assertTrue(any(l.name.startswith("Clank Nanotech Level") for l in mw.get_locations(1)))
+        self.assertTrue(any(loc.name.startswith("Clank Nanotech Level") for loc in mw.get_locations(1)))
 
     def test_case_count_tiers(self):
-        mw = setup_multiworld(SecretAgentClankWorld, options={"infobots": "cases", "ng_plus": 1, "nanotech_checks": True})
+        mw = setup_multiworld(
+            SecretAgentClankWorld, options={"infobots": "cases", "ng_plus": 1, "nanotech_checks": True}
+        )
         world = mw.worlds[1]
         infobots = [CASE_NAME_TO_INFOBOT[case.name] for case in CASES_BY_OPERATIVE[SACOperatives.CLANK]]
         state = CollectionState(mw)
@@ -133,8 +136,12 @@ class NanotechTests(unittest.TestCase):
                 state.collect(item, prevent_sweep=True)
         for name in CLANK_ENEMY_CASES[SACCases.GALACTIC_BOLT_RESERVE]:
             if name != SACClankGadgets.JETBOOTS:
-                state.collect(world.create_item(UNLOCK_TO_PROGRESSIVE.get(name, name)
-                                                if world.options.progressive_weapons else name), prevent_sweep=True)
+                state.collect(
+                    world.create_item(
+                        UNLOCK_TO_PROGRESSIVE.get(name, name) if world.options.progressive_weapons else name
+                    ),
+                    prevent_sweep=True,
+                )
 
         def reachable(level):
             return mw.get_location(f"Clank Nanotech Level {level}", 1).can_reach(state)
@@ -146,15 +153,15 @@ class NanotechTests(unittest.TestCase):
         self.assertFalse(reachable(26))
 
     def test_tiers_cap_at_available_cases(self):
-        from ..rules.nanotech import nanotech_cases_required
         self.assertEqual([nanotech_cases_required(level) for level in (16, 25, 26, 60, 61, 85)], [1, 1, 2, 5, 5, 7])
 
     def test_ratchet_case_count_tiers(self):
-        from ..rules.nanotech import ratchet_nanotech_cases_required
-        self.assertEqual([ratchet_nanotech_cases_required(level) for level in (21, 35, 36, 60, 61, 90)],
-                         [1, 1, 2, 3, 3, 5])
-        mw = setup_multiworld(SecretAgentClankWorld, options={
-            "infobots": "cases", "ng_plus": 1, "ratchet_nanotech_checks": True})
+        self.assertEqual(
+            [ratchet_nanotech_cases_required(level) for level in (21, 35, 36, 60, 61, 90)], [1, 1, 2, 3, 3, 5]
+        )
+        mw = setup_multiworld(
+            SecretAgentClankWorld, options={"infobots": "cases", "ng_plus": 1, "ratchet_nanotech_checks": True}
+        )
         world = mw.worlds[1]
         cases = [case.name for case in CASES_BY_OPERATIVE[SACOperatives.RATCHET]]
         infobots = {CASE_NAME_TO_INFOBOT[case] for case in cases}
