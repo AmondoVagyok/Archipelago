@@ -20,7 +20,7 @@ REGION = CaseRegion(SACCases.GONDOLA_ASCENT, (
     SACLocation("Rionosis (Clank) - Gondola Ascent: Solve an Omni-Key Puzzle",
                 SACLocationType.OMNI_KEY, _OMNIKEY),
     SACLocation(SACTitaniumBoltLocations.GONDOLA_ASCENT_1, SACLocationType.TITANIUM_BOLT, _BASE, flag_bit=0),
-    SACLocation(SACMissionLocations.GONDOLA_ASCENT_COMPLETE, SACLocationType.CASE_COMPLETE, _BASE),
+    SACLocation(SACMissionLocations.GONDOLA_ASCENT_COMPLETE, SACLocationType.CASE_COMPLETE, _OMNIKEY),
     SACLocation(SACMissionLocations.GONDOLA_ASCENT_GET_A_LIFT, SACLocationType.MISSION, _OMNIKEY),
     SACLocation(SACSkillPointLocations.GONDOLA_ASCENT_STEEL_RAIN,
                 SACLocationType.SKILL_POINT, Has(SACClankWeapons.HOLOKNUCKLES)),
