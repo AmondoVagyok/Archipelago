@@ -1,3 +1,8 @@
+from rule_builder.rules import HasAll
+
+from ..constants import CASE_MODULES, SACCases, SACRatchetWeapons
+from ..constants.ratchet_challenges import TREEHOUSE_CHALLENGES
+from ..constants.weapon_mods import SACWeaponMods
 from .a_fiction_full_of_dollars import REGION as A_FICTION_FULL_OF_DOLLARS
 from .asyanica_rooftops import REGION as ASYANICA_ROOFTOPS
 from .azcotal_alley import REGION as AZCOTAL_ALLEY
@@ -16,7 +21,6 @@ from .klunks_lair import REGION as KLUNKS_LAIR
 from .larger_than_life import REGION as LARGER_THAN_LIFE
 from .madam_butterqwark import REGION as MADAM_BUTTERQWARK
 from .max_security_cells import REGION as MAX_SECURITY_CELLS
-from ..constants import CASE_MODULES
 from .model import BASE_ID, CaseRegion, SACLocation, SACLocationType
 from .nanotech import (
     NANOTECH_LOCATIONS,
@@ -48,6 +52,7 @@ __all__ = [
     "KEYCARD_LOCATIONS",
     "MOD_VENDOR_LOCATIONS",
     "RATCHET_CHALLENGE_LOCATIONS",
+    "TREEHOUSE_LOCATIONS",
     "SKILL_POINT_LOCATIONS",
     "TITANIUM_BOLT_FLAGS",
     "TITANIUM_BOLT_LOCATIONS",
@@ -101,13 +106,25 @@ CASE_REGIONS: dict[str, CaseRegion] = {
 CASE_LOCATIONS: tuple[SACLocation, ...] = tuple(
     location for region in CASE_REGIONS.values() for location in region.locations
 )
+TREEHOUSE_LOCATIONS = tuple(
+    SACLocation(name, SACLocationType.TREEHOUSE_CHALLENGE,
+                HasAll(SACRatchetWeapons.PORKBOMB, SACWeaponMods.PORK_BOMB_GUN_TASTY_PIGS)
+                if arena == SACCases.THE_MESS_HALL else None)
+    for arena, name in TREEHOUSE_CHALLENGES.items()
+)
 LOCATIONS: tuple[SACLocation, ...] = (
-    *CASE_LOCATIONS,
+    *(loc for loc in CASE_LOCATIONS if loc.type != SACLocationType.OMNI_KEY),
     *WEAPON_LEVEL_LOCATIONS.values(),
     *NANOTECH_LOCATIONS.values(),
     *STEALTH_TAKEDOWN_LOCATIONS.values(),
     *RATCHET_NANOTECH_LOCATIONS.values(),
+    # Append new categories to preserve existing location IDs.
+    *(loc for loc in CASE_LOCATIONS if loc.type == SACLocationType.OMNI_KEY),
+    *TREEHOUSE_LOCATIONS,
 )
+
+OMNI_KEY_BY_MODULE = {CASE_MODULES[loc.case]: loc.name for loc in CASE_LOCATIONS
+                      if loc.type == SACLocationType.OMNI_KEY}
 
 
 def _by_type(*types: SACLocationType) -> dict[str, SACLocation]:

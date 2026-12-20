@@ -5,7 +5,6 @@ from .plan_compiler import compile_native_plan
 from .snr2 import SNR2Module
 from .starting_case import StartingCase
 
-
 RETAIL_BASE = 0x328B00
 # The frontend imports these level-only globals. The loader resolves names it
 # can't find to 0, so they're allowed here; any other missing import is an error.
@@ -42,13 +41,11 @@ def prepare_frontend(base, loaded, start, *, identity=b""):
     pointer = rebase(0x418FD8)
     travel = arena.allocate(packed([*m.li32(m.T0, pointer), m.lw(m.T0, 0, m.T0),
                                    *set_case(), m.lw(m.A0, 0, m.T2), jump(change), 0]))
-    patches = []
-    for site in StartingCase.CALLS:
-        patches.append(Patch(rebase(site), packed([jump(init, True), 0x24050001]),
-                             packed([jump(entry, True), 0x24050001])))
-    for site in StartingCase.TRAVEL_CALLS:
-        patches.append(Patch(rebase(site) - 4, packed([0x24040001, jump(change, True), 0x24050001]),
-                             packed([0x24040001, jump(travel, True), 0x24050001])))
+    patches = [Patch(rebase(site), packed([jump(init, True), 0x24050001]), packed([jump(entry, True), 0x24050001]))
+               for site in StartingCase.CALLS]
+    patches += [Patch(rebase(site) - 4, packed([0x24040001, jump(change, True), 0x24050001]),
+                      packed([0x24040001, jump(travel, True), 0x24050001]))
+                for site in StartingCase.TRAVEL_CALLS]
     for patch in patches:
         offset = patch.address - base
         if loaded[offset:offset + len(patch.original)] != patch.original:

@@ -33,7 +33,7 @@ class TrapTests(unittest.TestCase):
         self.assertFalse(self.traps.remaining)
 
     def test_failed_activation_is_not_consumed(self):
-        self.memory.write_int32 = Mock(side_effect=OSError("disconnected"))
+        self.memory.batch_write_int32 = Mock(side_effect=OSError("disconnected"))
         with self.assertRaises(OSError):
             self.traps.activate(SACTraps.MIRRORED_LEVELS, {})
         self.assertFalse(self.traps.remaining)

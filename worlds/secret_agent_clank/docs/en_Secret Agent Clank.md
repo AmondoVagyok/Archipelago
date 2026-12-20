@@ -20,6 +20,12 @@ The [player settings page for this game](../player-settings) contains all the op
 All weapons, gadgets for both Clank and Ratchet, level access (depending on the yaml setting) are shuffled into the item pool and placed on the following location
 types: end of level completion, mission completion, cutscenes watched, titanium bolt locations, skill point completions, challenges completed in special missions/as gadgetbots/as Ratchet,
 weapon vendor purchases, the 3 keycard locations, all 27 alien code locations, weapon and nanotech levels, and stealth takedowns in each Clank case.
+
+After the final mission of a case, Case Files opens automatically. Choose the current
+case to replay it or select another unlocked case. Back from a sublist returns to
+the main list. Back from the main list reloads the current case. Klunk's Lair
+continues to the ending and credits.
+
 ## What options are available?
 
 The full option list with all details lives on the [player settings page](../player-settings).
@@ -30,6 +36,12 @@ collecting the alien codes still unlocks access to the Treehouse itself. When
 **Keycards & Alien Codes** locations are enabled, you must still collect each
 physical keycard to complete its check. Receiving an AP keycard never completes
 that location. Keycard Hunt is off by default.
+
+**Treehouse Ratchet Challenges** (`treehouse_ratchet_challenges: true`) adds five
+locations when Ratchet is enabled. Scan all 27 Alien Codes to open the Treehouse,
+then use its launchers to play Jail House Evolution, Smorgasbord, Overkill, Wet,
+and B - Mine?. Smorgasbord requires the Pork Bomb Gun and Tasty Pigs mod.
+This option defaults to off and leaves the Ratchet Prison Escape goal unchanged.
 
 ## What is the goal?
 The player can specify their goal for the multiworld from the following selection:

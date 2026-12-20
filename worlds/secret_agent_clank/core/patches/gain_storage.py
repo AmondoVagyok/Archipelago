@@ -1,3 +1,5 @@
+import itertools
+
 from ..batch_io import read_blocks
 from ..symbols import require
 from . import mips as m
@@ -22,16 +24,17 @@ class GainStorage(PatchSet):
         # everything after an early return is free space.
         edits, ranges = [], []
         addresses = [require(symbols, stub.symbol) for stub in DEBUG_STUBS]
-        current = read_blocks(pine, [(address, len(stub.signature)) for address, stub in zip(addresses, DEBUG_STUBS)])
-        for stub, address, signature in zip(DEBUG_STUBS, addresses, current):
+        current = read_blocks(
+            pine, [(address, len(stub.signature)) for address, stub in zip(addresses, DEBUG_STUBS, strict=True)]
+        )
+        for stub, address, signature in zip(DEBUG_STUBS, addresses, current, strict=True):
             if signature != stub.signature:
                 raise RuntimeError(f"Gain storage stub layout changed: {stub.symbol}")
-            edits.append(Patch(address, stub.signature[:len(RETURN_IMMEDIATELY)],
-                               RETURN_IMMEDIATELY))
+            edits.append(Patch(address, stub.signature[: len(RETURN_IMMEDIATELY)], RETURN_IMMEDIATELY))
             ranges.append((address + len(RETURN_IMMEDIATELY), address + len(stub.signature)))
 
-        extents = sorted((edit.address, end) for edit, (_, end) in zip(edits, ranges))
-        if any(end > next_start for (_, end), (next_start, _) in zip(extents, extents[1:])):
+        extents = sorted((edit.address, end) for edit, (_, end) in zip(edits, ranges, strict=True))
+        if any(end > next_start for (_, end), (next_start, _) in itertools.pairwise(extents)):
             raise RuntimeError("Gain storage stubs overlap")
         self.patches = edits
         self.ranges = ranges

@@ -1,16 +1,17 @@
 import os
 from typing import Any, ClassVar
 
-from BaseClasses import CollectionState, Tutorial
-from Options import OptionError
+from BaseClasses import CollectionState, ItemClassification, Tutorial
 from rule_builder.rules import Has
+
+from Options import OptionError
 from worlds.AutoWorld import WebWorld, World
 
 from .constants import (
     ALL_CASES,
     ALL_FILLER,
-    CASES_BY_PLANET,
     CASE_NAME_TO_INFOBOT,
+    CASES_BY_PLANET,
     EQUIPMENT_DISPLAY_TO_INTERNAL,
     GADGETS_FROM_WEAPON_TABLE,
     LEVELLED_INTERNALS,
@@ -33,25 +34,26 @@ from .constants import (
     enabled_challenge_mods,
     max_level,
 )
+from .constants.weapon_mods import SACWeaponMods
 from .entities import SACItem, SACProgressiveItem
 from .items import (
     ALL_ITEMS,
     CASE_GADGET_ITEM_TABLE,
+    EQUIPMENT_ITEM_TABLE,
     ITEM_NAME_GROUPS,
     KEYCARD_ITEM_TABLE,
-    RATCHET_WEAPON_ITEM_TABLE,
     RATCHET_PACK_ITEM_TABLE,
+    RATCHET_WEAPON_ITEM_TABLE,
     TRAP_ITEM_TABLE,
-    EQUIPMENT_ITEM_TABLE,
     WRENCH_ITEM_TABLE,
 )
-from .locations import CASE_REGIONS, LOCATIONS, LOCATION_NAME_TO_ID, stealth_case_counts
-from .patcher import SACPatch, add_release_patch
+from .locations import CASE_REGIONS, LOCATION_NAME_TO_ID, LOCATIONS, stealth_case_counts
 from .options import SLOT_DATA_OPTIONS, SecretAgentClankOptions, enabled_operatives, sac_option_groups
+from .patcher import SACPatch, add_release_patch
 from .regions import create_regions
 from .rules import VENDOR_ONLY_ITEM_NAMES, region_names, set_entrance_rules
-from .universal_tracker import setup_options_from_slot_data
 from .settings import SecretAgentClankSettings
+from .universal_tracker import setup_options_from_slot_data
 from .vendor_logic import export_vendor_rules
 
 try:
@@ -84,7 +86,9 @@ class SACWeb(WebWorld):
 
 
 class SecretAgentClankWorld(World):
-    """Secret Agent Clank is a 2008 PS2 action-platformer spin-off following Ratchet, Clank, Qwark, and the Gadgetbots on an undercover mission across the galaxy."""
+    """Secret Agent Clank is a 2008 PS2 action-platformer spin-off following Ratchet, Clank, Qwark,
+    and the Gadgetbots on an undercover mission across the galaxy.
+    """
 
     game = "Secret Agent Clank"
     web = SACWeb()
@@ -112,6 +116,8 @@ class SecretAgentClankWorld(World):
         stages = self.progressive_stages(name)
         if stages is not None:
             return SACProgressiveItem(name, data.classification, data.code, self.player, stages)
+        if name == SACWeaponMods.PORK_BOMB_GUN_TASTY_PIGS and self.options.treehouse_challenges_enabled:
+            return SACItem(name, ItemClassification.progression, data.code, self.player)
         return SACItem(name, data.classification, data.code, self.player)
 
     def progressive_stages(self, name: str) -> list[str] | None:
@@ -272,17 +278,28 @@ class SecretAgentClankWorld(World):
             pool += list(RATCHET_PACK_ITEM_TABLE)
 
         starting_groups = (
-            (SACOperatives.RATCHET, self.options.starting_weapons.value,
-             [name for name in RATCHET_WEAPONS
-              if EQUIPMENT_DISPLAY_TO_INTERNAL[name] in LEVELLED_INTERNALS or EQUIPMENT_DISPLAY_TO_INTERNAL[name] == "hypnowatch"]),
-            (SACOperatives.CLANK, self.options.starting_gadgets.value,
-             list(dict.fromkeys([*GADGETS_FROM_WEAPON_TABLE, *CASE_GADGET_ITEM_TABLE]))),
+            (
+                SACOperatives.RATCHET,
+                self.options.starting_weapons.value,
+                [
+                    name
+                    for name in RATCHET_WEAPONS
+                    if EQUIPMENT_DISPLAY_TO_INTERNAL[name] in LEVELLED_INTERNALS
+                    or EQUIPMENT_DISPLAY_TO_INTERNAL[name] == "hypnowatch"
+                ],
+            ),
+            (
+                SACOperatives.CLANK,
+                self.options.starting_gadgets.value,
+                list(dict.fromkeys([*GADGETS_FROM_WEAPON_TABLE, *CASE_GADGET_ITEM_TABLE])),
+            ),
         )
-        for character, count, eligible in starting_groups:
+        for character, count, names in starting_groups:
             if character not in enabled_operatives(self.options):
                 continue
-            eligible = [UNLOCK_TO_PROGRESSIVE.get(name, name)
-                        if self.options.progressive_weapons else name for name in eligible]
+            eligible = [
+                UNLOCK_TO_PROGRESSIVE.get(name, name) if self.options.progressive_weapons else name for name in names
+            ]
             eligible = [name for name in eligible if name in pool]
             if count > len(eligible):
                 raise OptionError(f"Not enough eligible {character} starting items for {count} selections")
@@ -293,7 +310,8 @@ class SecretAgentClankWorld(World):
         if self.using_ut:
             names = (self.passthrough["starting_case"], self.passthrough["second_starting_case"])
             starting_case, second_starting_case = (
-                next(case for case in candidates if case.name == name) for name in names)
+                next(case for case in candidates if case.name == name) for name in names
+            )
         else:
             starting_case, second_starting_case = self._choose_starting_cases(candidates)
         self.starting_case = starting_case.name
@@ -308,10 +326,7 @@ class SecretAgentClankWorld(World):
                 item = PROGRESSIVE_PLANET_ITEM_NAME[planet]
                 pool += [item] * (len(cases) - starting_items.count(item))
         else:
-            pool += [
-                CASE_NAME_TO_INFOBOT[case.name] for case in active_cases
-                if case.name not in starting_cases
-            ]
+            pool += [CASE_NAME_TO_INFOBOT[case.name] for case in active_cases if case.name not in starting_cases]
 
         unfilled = len(self.multiworld.get_unfilled_locations(self.player))
         if len(pool) > unfilled:
@@ -319,8 +334,11 @@ class SecretAgentClankWorld(World):
                 f"Secret Agent Clank needs {len(pool)} item locations, but only {unfilled} are enabled. "
                 f"Enable at least {len(pool) - unfilled} more optional locations (such as Missions: All, "
                 "All Cutscenes, Skill Points, Keycards or Alien Codes)."
-                + (" Progressive Weapons can also increase the required pool size."
-                   if self.options.progressive_weapons else "")
+                + (
+                    " Progressive Weapons can also increase the required pool size."
+                    if self.options.progressive_weapons
+                    else ""
+                )
             )
         filler_count = max(0, unfilled - len(pool))
         pool += [self.get_filler_item_name() for _ in range(filler_count)]

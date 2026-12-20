@@ -5,16 +5,23 @@ import struct
 
 from .snr2 import SNR2Module, word
 
-
 FIELDS = {
-    "hooks": ("module", "marker_address", "tables", "locations", "entitlement_table", "gadget_base"),
+    "hooks": ("module", "marker_address", "tables", "locations", "entitlement_table", "gadget_base", "omni_address"),
     "wrench": ("module", "ownership_address", "power_address"),
     "mission_travel": ("completion_mailbox",),
-    "skins": ("config_address",),
+    "skins": ("config_address", "actor_path"),
     "weapon_mods": ("module", "base", "mod_list", "table"),
-    "progression": ("module", "base", "save_pointer_address", "cap_address", "pickup_challenge_address", "config_address"),
+    "progression": (
+        "module",
+        "base",
+        "save_pointer_address",
+        "cap_address",
+        "pickup_challenge_address",
+        "config_address",
+    ),
     "vendor_catalog": ("case_descriptors", "location_descriptors", "challenge_descriptors"),
     "presentation": ("mailbox", "timer"),
+    "menus": ("mailbox",),
     "connection_warning": ("heartbeat", "entry"),
     "keycard_hunt": ("table", "entry", "pointer_address", "enable_address"),
 }
@@ -52,9 +59,12 @@ class BindingCompiler:
         offset = address - self.base
         if offset % 4 or size % 4 or offset < 128 or offset + size > len(self.module.data):
             raise ValueError("Code binding outside module")
-        return {"code": self.module.data[offset:offset + size].hex(),
-                "fixups": [[site - offset, *recipe] for site, recipe in self.relocations.items()
-                           if offset <= site < offset + size]}
+        return {
+            "code": self.module.data[offset : offset + size].hex(),
+            "fixups": [
+                [site - offset, *recipe] for site, recipe in self.relocations.items() if offset <= site < offset + size
+            ],
+        }
 
     def value(self, value):
         if isinstance(value, int) and not isinstance(value, bool):
@@ -73,8 +83,11 @@ class BindingCompiler:
         raise TypeError(f"Unsupported binding value: {type(value).__name__}")
 
     def objects(self, objects):
-        result = {name: {field: self.value(getattr(obj, field)) for field in FIELDS[name]}
-                  for name, obj in objects.items() if name in FIELDS}
+        result = {
+            name: {field: self.value(getattr(obj, field)) for field in FIELDS[name]}
+            for name, obj in objects.items()
+            if name in FIELDS
+        }
         skins = objects["skins"]
         result["skins"]["pointer_address"] = self.value(skins.flags.pointer_address)
         for name in ("connection_warning", "keycard_hunt"):
@@ -84,15 +97,34 @@ class BindingCompiler:
         failure = objects["mission_failure"].binding
         if failure:
             site, replacement, entry, code, flag = failure
-            result["mission_failure"] = {"binding": {"tuple": [self.value(site), self.code(site, len(replacement)),
-                self.value(entry), self.code(entry, len(code)), self.value(flag)]}}
+            result["mission_failure"] = {
+                "binding": {
+                    "tuple": [
+                        self.value(site),
+                        self.code(site, len(replacement)),
+                        self.value(entry),
+                        self.code(entry, len(code)),
+                        self.value(flag),
+                    ]
+                }
+            }
         else:
             result["mission_failure"] = {"binding": None}
         stealth = objects["stealth"].binding
         if stealth:
             case, counter, site, replacement, entry, code = stealth
-            result["stealth"] = {"binding": {"tuple": [case, self.value(counter), self.value(site),
-                self.code(site, len(replacement)), self.value(entry), self.code(entry, len(code))]}}
+            result["stealth"] = {
+                "binding": {
+                    "tuple": [
+                        case,
+                        self.value(counter),
+                        self.value(site),
+                        self.code(site, len(replacement)),
+                        self.value(entry),
+                        self.code(entry, len(code)),
+                    ]
+                }
+            }
         else:
             result["stealth"] = {"binding": None}
         return result
@@ -118,5 +150,5 @@ def decode_binding(value, base):
     if set(value) == {"tuple"}:
         return tuple(decode_binding(v, base) for v in value["tuple"])
     if set(value) == {"set"}:
-        return set(decode_binding(v, base) for v in value["set"])
+        return {decode_binding(v, base) for v in value["set"]}
     raise ValueError("Unknown native binding recipe")

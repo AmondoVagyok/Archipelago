@@ -1,9 +1,9 @@
 """The Treehouse door checks AP keycards instead of the pickup save flags."""
 from ...constants import KEYCARD_ITEMS
+from ..batch_io import read_blocks
 from ..global_flags import GlobalFlags
 from ..symbols import require
 from . import mips as m
-from ..batch_io import read_blocks
 from .asm import Patch, jump, packed, words
 
 
@@ -57,5 +57,7 @@ class KeycardHunt:
             return
         if code != self.code:
             raise RuntimeError("Keycard Hunt code changed")
-        self.pine.write_int32(self.table, self.mask)
-        self.pine.write_int32(self.enable_address, int(self.enabled))
+        self.pine.batch_write_int32(self.config_writes())
+
+    def config_writes(self):
+        return [(self.table, self.mask), (self.enable_address, int(self.enabled))]

@@ -1,4 +1,4 @@
-from .compiled_memory import load_plan, ram_arena
+import itertools
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
@@ -8,29 +8,30 @@ from test.general import setup_multiworld
 
 from ..constants import (
     CASE_NAME_TO_INFOBOT,
+    PICKUP_LOCATIONS,
     STEALTH_CASES,
     STEALTH_MAX_PER_CASE,
     UNLOCK_TO_PROGRESSIVE,
+    VENDOR_LOCATIONS,
     SACCases,
     SACClankGadgets,
     SACClankWeapons,
     stealth_location_name,
 )
-from ..locations import LOCATION_NAME_TO_ID
-from ..constants import PICKUP_LOCATIONS, VENDOR_LOCATIONS
+from ..core import END, RuntimeSymbols, StealthState
 from ..core.patches import (
     LocationHooks,
     MissionTravel,
     Progression,
-    TitanOffers,
     TitanVendor,
     VendorCatalog,
     VendorPresentation,
     WeaponMods,
+    mips as m,
 )
-from ..core.patches import mips as m
-from ..core import END, RuntimeSymbols, StealthState
+from ..locations import LOCATION_NAME_TO_ID
 from ..world import SecretAgentClankWorld
+from .compiled_memory import load_plan, ram_arena
 from .mips_cpu import CPU
 from .test_native_capture_plans import CaptureMemory
 
@@ -40,8 +41,8 @@ class StealthTests(unittest.TestCase):
         ids = {}
         for setting in (0, 1, 4, STEALTH_MAX_PER_CASE):
             mw = setup_multiworld(SecretAgentClankWorld, options={"stealth_takedown_checks": setting})
-            locations = {l.name: l.address for l in mw.get_locations(1)
-                         if l.parent_region.name == "Clank Stealth Takedowns"}
+            locations = {loc.name: loc.address for loc in mw.get_locations(1)
+                         if loc.parent_region.name == "Clank Stealth Takedowns"}
             expected = {case: setting for case in STEALTH_CASES if setting}
             self.assertEqual(set(locations), {stealth_location_name(case, n)
                                               for case, count in expected.items() for n in range(1, count + 1)})
@@ -56,7 +57,7 @@ class StealthTests(unittest.TestCase):
                 self.assertIn(stealth_location_name(case, n), LOCATION_NAME_TO_ID)
         mw = setup_multiworld(SecretAgentClankWorld, options={"stealth_takedown_checks": 5,
             "goal": "qwark_opera", "operatives": {"Qwark": 1, "Ratchet": 1}})
-        self.assertTrue(any(l.parent_region.name == "Clank Stealth Takedowns" for l in mw.get_locations(1)))
+        self.assertTrue(any(loc.parent_region.name == "Clank Stealth Takedowns" for loc in mw.get_locations(1)))
         self.assertTrue(mw.worlds[1].fill_slot_data()["stealth_cases"])
 
     def test_access_requires_case_and_case_items(self):
@@ -166,7 +167,7 @@ class StealthTests(unittest.TestCase):
             edits = progression.prepare(symbols, 1, arena, vendor_enabled=False) + arena.patches
             self.assertIsNotNone(s.binding, path.name)
             spans = sorted((p.address, p.address + len(p.replacement)) for p in edits)
-            self.assertTrue(all(b <= c for (a,b),(c,d) in zip(spans, spans[1:])))
+            self.assertTrue(all(b <= c for (a,b),(c,d) in itertools.pairwise(spans)))
             for edit in edits:
                 self.assertEqual(mem.read_bytes(edit.address, len(edit.original)), edit.original)
                 mem.write_bytes(edit.address, edit.replacement)
@@ -202,10 +203,7 @@ class StealthTests(unittest.TestCase):
                     mods = WeaponMods(mem)
                     mods.configure({"ng_plus": ng})
                     hooks.patches.extend(mods.prepare(symbols, hooks, module, (), True))
-                    if ng:
-                        hooks.patches.extend(TitanVendor(mem).prepare(symbols, hooks, ()))
-                    else:
-                        hooks.patches.extend(TitanOffers(mem).prepare(symbols))
+                    hooks.patches.extend(TitanVendor(mem).prepare(symbols, hooks, ()))
                     prog = Progression(mem)
                     prog.configure({"ng_plus": ng, "progressive_weapons": mode,
                         "weapon_xp_multiplier": 4 if module == 1 else 1,
@@ -220,7 +218,7 @@ class StealthTests(unittest.TestCase):
                     hooks.patches.extend(VendorPresentation(mem).prepare(symbols, hooks))
                     hooks.patches.extend(arena.patches)
                     spans = sorted((p.address, p.address + len(p.replacement)) for p in hooks.patches)
-                    self.assertTrue(all(b <= c for (a,b),(c,d) in zip(spans, spans[1:])))
+                    self.assertTrue(all(b <= c for (a,b),(c,d) in itertools.pairwise(spans)))
                     load_plan(hooks)
                     for change in reversed(hooks.patches):
                         mem.write_bytes(change.address, change.original)

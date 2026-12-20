@@ -4,12 +4,14 @@ from ..constants import (
     ALL_SKINS_MASK,
     DEFAULT_RATCHET_SKIN,
     QWARK_GIANT_SKINS,
-    SKINS_BY_CHARACTER,
     SKIN_CHARACTER_STRIDE,
     SKIN_OWNED_OFFSET,
     SKIN_SAVE_OFFSET,
+    SKINS_BY_CHARACTER,
     UNSUPPORTED_RATCHET_SKIN,
 )
+from ..constants.option_choices import RatchetSkinOptions
+from .batch_io import write_blocks
 from .global_flags import GlobalFlags
 from .patches import Patch, jump, mips as m, packed
 from .symbols import require
@@ -20,7 +22,8 @@ class Skins:
         self.pine = pine
         self.flags = GlobalFlags(pine)
         self.selected = {}
-        self.config_address = None
+        self.config_address = self.actor_path = None
+        self.variant = b"Klunk"
 
     def configure(self, data):
         selected = {}
@@ -31,7 +34,18 @@ class Skins:
             if value != 0 and value not in skins.values():
                 raise ValueError(f"Invalid {character} skin: {value}")
             selected[character] = value
+        # Both experimental models load through menu slot 7. The actor path's
+        # folder ("Klunk" or "Agent") picks which injected model it reads.
+        self.variant = b"Agent" if selected["ratchet"] == RatchetSkinOptions.STANDARD_RATCHET else b"Klunk"
+        if selected["ratchet"] in (RatchetSkinOptions.STANDARD_RATCHET, RatchetSkinOptions.ROBO_RATCHET):
+            selected["ratchet"] = UNSUPPORTED_RATCHET_SKIN
         self.selected = selected
+
+    def bind_ratchet_actor(self, base, loaded):
+        path = b"KlunkRatchet/KlunkRatchet\0"
+        if loaded.count(path) != 1:
+            raise RuntimeError("Unexpected Ratchet actor path")
+        self.actor_path = base + loaded.index(path)
 
     def prepare(self, symbols, *, arena=None):
         """Make every skin show up in the menu without the story flags, NG+, codes
@@ -55,10 +69,8 @@ class Skins:
         original = self.pine.read_bytes(address, 16)
         if original != packed([0x27BDFFF0, 0x2483FFFE, 0xFFB00000, 0x2C620012]):
             raise RuntimeError("Native skin unlock predicate changed")
-        # Robo-Ratchet stays hidden: its model isn't on the disc, and even
-        # previewing it can crash the loader. The unlock check now returns
-        # straight away, and its body holds a routine that runs on the game
-        # thread once a new save exists but before the skin model loads.
+        # Menu slot 7 (Robo-Ratchet) has no model on the retail disc. It unlocks only
+        # when the seed picks one of the actors the patcher adds.
         load = require(symbols, "HEROSKIN_LoadSelectedSpecilaSkin__Fv")
         loader = struct.unpack("<11I", self.pine.read_bytes(load + 0x0C, 44))
         low = loader[3] & 0xFFFF
@@ -75,7 +87,11 @@ class Skins:
             raise RuntimeError("Native skin loader changed")
         code = [*m.li32(m.T0, pointer), m.lw(m.T0, 0, m.T0),
                 *m.li32(m.T1, SKIN_SAVE_OFFSET), m.addu(m.T1, m.T0, m.T1),
-                m.lbu(m.T2, 0, m.T1), m.addiu(m.T3, m.ZERO, UNSUPPORTED_RATCHET_SKIN),
+                m.addiu(m.T3, m.ZERO, UNSUPPORTED_RATCHET_SKIN)]
+        if arena is not None:
+            code += [*m.li32(m.T2, self.config_address), m.lbu(m.T2, 0, m.T2),
+                     m.beq(m.T2, m.T3, 5), m.NOP]
+        code += [m.lbu(m.T2, 0, m.T1),
                 m.bne(m.T2, m.T3, 2), m.addiu(m.T2, m.ZERO, DEFAULT_RATCHET_SKIN),
                 m.sb(m.T2, 0, m.T1),
                 *m.li32(m.T1, SKIN_OWNED_OFFSET), m.addu(m.T1, m.T0, m.T1),
@@ -107,7 +123,11 @@ class Skins:
                      m.jr(m.RA), m.sltu(m.V0, m.ZERO, m.V0)]
         if arena is not None:
             entry = arena.allocate(packed(code))
-            return [Patch(address, original[:12], packed(predicate)),
+            unlock = arena.allocate(packed([predicate[0], predicate[2],
+                *m.li32(m.T0, self.config_address), m.lbu(m.T0, 0, m.T0),
+                m.xori(m.T0, m.T0, UNSUPPORTED_RATCHET_SKIN), m.sltiu(m.T0, m.T0, 1),
+                m.jr(m.RA), m.or_(m.V0, m.V0, m.T0)]))
+            return [Patch(address, original[:8], packed([jump(unlock), m.NOP])),
                     Patch(load + 0x38, displaced, packed([jump(entry), m.NOP]))]
         replacement = packed([*predicate, *code])
         if len(replacement) > 0xF8:
@@ -119,16 +139,26 @@ class Skins:
         return [Patch(address, self.pine.read_bytes(address, len(replacement)), replacement),
                 Patch(load + 0x38, displaced, packed([jump(address + len(predicate) * 4), m.NOP]))]
 
+    def config_blocks(self):
+        blocks = []
+        if self.config_address is not None:
+            choices = [self.selected.get(character, 0) for character in SKINS_BY_CHARACTER]
+            choices.append(QWARK_GIANT_SKINS.get(self.selected.get("qwark", 0), 0))
+            blocks.append((self.config_address, bytes(choices)))
+        if self.actor_path is not None:
+            blocks.append((self.actor_path, self.variant))
+        return blocks
+
+    def sync_config(self):
+        write_blocks(self.pine, self.config_blocks())
+
     def sync(self):
         """Called at the loader gate, before the skin model loads, and while playing.
 
         The YAML defaults are only applied the first time a save's skins are
         unlocked. After that the player's menu choice is kept.
         """
-        if self.config_address is not None:
-            choices = [self.selected.get(character, 0) for character in SKINS_BY_CHARACTER]
-            choices.append(QWARK_GIANT_SKINS.get(self.selected.get("qwark", 0), 0))
-            self.pine.write_bytes(self.config_address, bytes(choices))
+        self.sync_config()
         pointer = self.flags.pointer_address
         if pointer is None:
             return False
@@ -140,21 +170,23 @@ class Skins:
         if self.pine.read_int32(pointer) != base:
             return False
         ratchet_address = base + SKIN_SAVE_OFFSET
-        if self.pine.read_int8(ratchet_address) == UNSUPPORTED_RATCHET_SKIN:
+        if (self.selected.get("ratchet") != UNSUPPORTED_RATCHET_SKIN
+                and self.pine.read_int8(ratchet_address) == UNSUPPORTED_RATCHET_SKIN):
             self.pine.write_int8(ratchet_address, DEFAULT_RATCHET_SKIN)
         if owned & ALL_SKINS_MASK == ALL_SKINS_MASK:
             return True
+        targets = []
         for player_type, character in enumerate(SKINS_BY_CHARACTER):
             skin = self.selected.get(character, 0)
             if skin:
                 address = base + SKIN_SAVE_OFFSET + player_type * SKIN_CHARACTER_STRIDE
-                if self.pine.read_int8(address) != skin:
-                    self.pine.write_int8(address, skin)
+                targets.append((address, skin))
                 if character == "qwark":
-                    address += SKIN_CHARACTER_STRIDE
-                    giant = QWARK_GIANT_SKINS[skin]
-                    if self.pine.read_int8(address) != giant:
-                        self.pine.write_int8(address, giant)
+                    targets.append((address + SKIN_CHARACTER_STRIDE, QWARK_GIANT_SKINS[skin]))
+        current = self.pine.batch_read_int8([address for address, _ in targets])
+        blocks = [(address, bytes([skin])) for (address, skin), now in zip(targets, current, strict=True)
+                  if now != skin]
         # Publish initialization last so interrupted writes can be retried.
-        self.pine.write_int32(owned_address, owned | ALL_SKINS_MASK)
+        blocks.append((owned_address, packed([owned | ALL_SKINS_MASK])))
+        write_blocks(self.pine, blocks)
         return True

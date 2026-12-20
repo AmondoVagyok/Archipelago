@@ -1,8 +1,8 @@
 from collections.abc import Callable
 
+from ..constants import RingLinkBehaviorOptions
 from .address_maps import BOLTS_ADDRESS
 from .bolt_rewards import MAX_BOLTS
-from ..constants import RingLinkBehaviorOptions
 
 # Shop items cost ~20,000 base bolts, about one level's worth of rings in a ring-based game.
 BASE_BOLTS_PER_RING = 100
@@ -34,7 +34,7 @@ class RingLink:
 
     def record(self, kind: str, change: int) -> None:
         """Note a bolt change the game didn't make, so it's only shared when the behavior allows it."""
-        if not (kind == "items" and self.share_items or kind == "traps" and self.share_traps):
+        if not ((kind == "items" and self.share_items) or (kind == "traps" and self.share_traps)):
             self.unshared += change
 
     def poll(self, balance: int | None) -> int:

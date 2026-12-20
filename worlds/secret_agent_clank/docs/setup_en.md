@@ -31,6 +31,29 @@ an experience customized for their taste, and different players in the same mult
 You can use the "Options Creator" (a GUI tool in the Archipelago Launcher) to customize your options and export your YAML file. You can also use the "Generate Template Options" feature if you prefer editing your YAML in a text editor. Both tools are available in the Archipelago Launcher.
 
 ---
+### Omni-Key and challenge selection
+
+Choose **Omni-Key** under **SAC Location Options**, or set `omni_key` in your YAML.
+
+| Value | What happens |
+| --- | --- |
+| `off` (default) | Play the puzzles normally. |
+| `location` | Solve an Omni-Key puzzle for one check per eligible case. |
+| `skip` | Interact with a lock while you own the Omni-Key 5000 to bypass its puzzle. No puzzle checks are added. |
+
+Location mode adds seven checks across Asyanica Rooftops, Gondola Ascent, High-Rollers Casino,
+Venantonio Labs, Galactic Bolt Reserve, Spaceship Graveyard and Underwater Bunker.
+The Omni-Key pickup is a separate check in every mode.
+
+Once you own a Ratchet, Gadgetbot or Special Mission case with a challenge menu, you can select
+any challenge in that menu. Selecting a challenge does not award its check. You still have to win it.
+
+### Experimental cosmetics
+
+Set `ratchet_skin` to `standard_ratchet` or `robo_ratchet` to enable one extra skin.
+Both use the same Robo-Ratchet menu entry. The seed determines which model it loads.
+On an existing save, select that entry manually if you already chose a skin.
+
 ## Setting up your Multiworld
 ### Hosting your MultiWorld
 
@@ -52,8 +75,9 @@ This section is for players who want to host a solo or multiplayer game.
    Archipelago Launcher, or drag it onto **Secret Agent Clank Client**.
 2. The first time you use a given patch build, a **Secret Agent Clank Patcher**
    window asks for your clean USA ISO and shows its progress while it writes
-   `Secret Agent Clank AP <build>.iso` to your Archipelago folder. The original
-   ISO is never modified. Later seeds on the same build skip this step.
+   `Secret Agent Clank AP <build>.iso` beside the `.apsac` file you opened.
+   The original ISO is never modified. Patches in the same folder reuse the
+   ISO when the build and menu branding match.
 3. The client then opens and connects as the slot in the `.apsac` (and to the
    room's server, if the file came from a room page).
 4. Boot the **patched ISO** in PCSX2. Set `secret_agent_clank_options.iso_start`
@@ -85,7 +109,8 @@ settings and checks. If loading stays stuck, the client has likely lost its
 connection: reconnect it, or close it to let the game carry on alone.
 
 **Weapons/Gadgets are not appearing after receiving items**
-Use `/reconnect` in the client console to re-apply everything received so far.
+The client reconnects to PCSX2 on its own and re-applies everything received so far. If PCSX2 was
+restarted, give it up to 30 seconds to retry.
 
 **Vendor purchases are not registering**
 Make sure you are standing at a vendor on a planet that has vendor locations. Purchases are detected when you buy from the vendor menu - the client needs to be connected before you open the menu.

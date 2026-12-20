@@ -1,10 +1,10 @@
-from .compiled_memory import load_plan
 import unittest
 from unittest.mock import patch
 
 from ..constants import NativeFunctions as F
 from ..core import read_blocks
 from ..core.patches import LocationHooks, jump, packed
+from .compiled_memory import load_plan
 from .mips_cpu import CPU
 from .test_native_capture_plans import CaptureMemory
 

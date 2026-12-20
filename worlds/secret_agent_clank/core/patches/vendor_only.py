@@ -53,8 +53,12 @@ class VendorOnly(PatchSet):
         init_edits = []
         entitlement_table = base = None
         if entitlements is not None:
-            base, init, load, restart = require(symbols,
-                "GADGET_g_GadgetList", NativeFunctions.MOBY_INIT_MOBYS, NativeFunctions.LEVEL_LOAD_LEVEL, NativeFunctions.LEVEL_RESTART,
+            base, init, load, restart = require(
+                symbols,
+                "GADGET_g_GadgetList",
+                NativeFunctions.MOBY_INIT_MOBYS,
+                NativeFunctions.LEVEL_LOAD_LEVEL,
+                NativeFunctions.LEVEL_RESTART,
             )
             entitlement_table = arena + len(data)
             snapshot = bytearray(44)
@@ -62,23 +66,29 @@ class VendorOnly(PatchSet):
                 snapshot[slot] = 2 if value else 1
             data.extend(snapshot)
             routine = arena + len(data)
-            data.extend(Entitlements(p).prepare(
-                address=routine, table=entitlement_table, gadget_base=base,
-                fallback=init).replacement)
+            data.extend(
+                Entitlements(p)
+                .prepare(address=routine, table=entitlement_table, gadget_base=base, fallback=init)
+                .replacement
+            )
             sites_words = p.batch_read_int32([load + 0x2F0, load + 0x2F4, restart + 0x12C, restart + 0x130])
             check(sites_words == [jump(init, True), 0] * 2, "Object init call changed")
             init_edits = [(site, packed([jump(routine, True)])) for site in (load + 0x2F0, restart + 0x12C)]
         check(arena + len(data) <= buy + 0x338, "Vendor hooks exceed the purchase tail")
-        edits = [(buy + 0x1F4, packed([branch(buy + 0x1F4, buy + 0x338), 0])),
-                 (arena, bytes(data))]
+        edits = [(buy + 0x1F4, packed([branch(buy + 0x1F4, buy + 0x338), 0])), (arena, bytes(data))]
         if locations:
-            edits.extend(((buy + 0x1EC, packed([jump(setter, True)])),
-                          (sell + 12, packed([jump(getter, True)]))))
+            edits.extend(((buy + 0x1EC, packed([jump(setter, True)])), (sell + 12, packed([jump(getter, True)]))))
             edits.extend((site, packed([jump(getter, True)])) for site in sites)
         edits.extend(init_edits)
         plan = PatchPlan(
-            patches=capture(p, edits), locations=plan_locations, tables=tables, reported=reported,
-            marker_address=arena, module=module, entitlement_table=entitlement_table, gadget_base=base,
+            patches=capture(p, edits),
+            locations=plan_locations,
+            tables=tables,
+            reported=reported,
+            marker_address=arena,
+            module=module,
+            entitlement_table=entitlement_table,
+            gadget_base=base,
         )
         self.patches = plan.patches
         self.plan = plan

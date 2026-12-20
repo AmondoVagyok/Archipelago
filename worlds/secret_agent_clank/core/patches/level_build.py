@@ -3,26 +3,28 @@ seed is a table the client fills in at runtime.
 """
 import struct
 
-from ...constants import PICKUP_LOCATIONS, VENDOR_LOCATIONS, WEAPON_MODS, STEALTH_CASES, STEALTH_MAX_PER_CASE
+from ...constants import PICKUP_LOCATIONS, STEALTH_CASES, STEALTH_MAX_PER_CASE, VENDOR_LOCATIONS, WEAPON_MODS
 from ..mission_failure import MissionFailure
-from ..stealth import StealthState
 from ..skins import Skins
+from ..stealth import StealthState
+from .bindings import BindingCompiler
+from .connection_warning import ConnectionWarning
+from .credits import prepare_credits
 from .hooks import LocationHooks
-from .wrench import WrenchProgression
+from .keycard_hunt import KeycardHunt
+from .menu_presentation import MenuPresentation
 from .mission_travel import MissionTravel
-from .weapon_mods import WeaponMods
+from .module_arena import ModuleArena, reserve_arena
+from .omni_key import prepare_omni_key
+from .plan_compiler import compile_native_plan
 from .progression import Progression
+from .snr2 import SNR2Module
 from .titan_vendor import TitanVendor
 from .vendor_catalog import VendorCatalog
-from .vendor_presentation import VendorPresentation
-from .connection_warning import ConnectionWarning
-from .keycard_hunt import KeycardHunt
 from .vendor_icon import prepare_vendor_icon
-from .credits import prepare_credits
-from .module_arena import ModuleArena, reserve_arena
-from .plan_compiler import compile_native_plan
-from .bindings import BindingCompiler
-from .snr2 import SNR2Module
+from .vendor_presentation import VendorPresentation
+from .weapon_mods import WeaponMods
+from .wrench import WrenchProgression
 
 
 class FileMemory:
@@ -59,7 +61,7 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
     if identity:
         arena.allocate(identity)
     hooks = LocationHooks(memory)
-    hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS,
+    hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS, arena_space=arena,
                   vendor_locations=VENDOR_LOCATIONS if vendor else {}, entitlements={}, vendor_enabled=vendor)
     objects = {"hooks": hooks}
     wrench = objects["wrench"] = WrenchProgression(memory)
@@ -69,6 +71,7 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
     skins = objects["skins"] = Skins(memory)
     skins.configure({})
     hooks.patches.extend(skins.prepare(symbols, arena=arena))
+    skins.bind_ratchet_actor(base, loaded)
     mods = objects["weapon_mods"] = WeaponMods(memory)
     mods.configure({"operatives": {"Ratchet": 1, "Clank": 1}, "ng_plus": 2,
                     "weapon_mod_ids": [mod.mod_id for mod in WEAPON_MODS]})
@@ -91,6 +94,9 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
     hunt = objects["keycard_hunt"] = KeycardHunt(memory)
     hooks.patches.extend(hunt.prepare(symbols, module, arena))
     hooks.patches.extend(progression.prepare(symbols, module, arena, vendor_enabled=vendor))
+    menus = objects["menus"] = MenuPresentation()
+    hooks.patches.extend(menus.prepare(memory, symbols, arena))
+    hooks.patches.extend(prepare_omni_key(memory, symbols, module, arena, hooks))
     if module == 32:
         hooks.patches.extend(prepare_credits(base, loaded, symbols, arena))
     return [*hooks.patches, *arena.patches], objects

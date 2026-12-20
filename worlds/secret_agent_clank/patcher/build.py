@@ -14,17 +14,17 @@ from pathlib import Path
 
 import bsdiff4
 
-from ..core.native_runtime import CLANK_MODULES
-from ..core.patches.snr2 import resident_exports
-from ..core.patches.identity import stamp_executable, executable_crc
+from ..core.native_runtime import VENDOR_MODULES
+from ..core.patches.frontend_build import compile_frontend
+from ..core.patches.identity import executable_crc, stamp_executable
 from ..core.patches.iso_startup_barrier import patch_resident_loader
 from ..core.patches.level_build import compile_level
-from ..core.patches.frontend_build import compile_frontend
+from ..core.patches.snr2 import resident_exports
 from .container import BUILD_FILE, SACPatch
-from .filenames import EXECUTABLE, MODULE_FILES, IMAGE_ARCHIVE
-from .menu_branding import BRANDS, patch_menu_archive
+from .filenames import EXECUTABLE, IMAGE_ARCHIVE, MODULE_FILES
 from .iso import ISOImage, sha256_file, write_patched_iso
-
+from .menu_branding import BRANDS, patch_menu_archive
+from .ratchet_actors import add_ratchet_actors
 
 ABI = 1
 
@@ -53,14 +53,14 @@ def make_patch(build_id: str, source_sha256: str, result_sha256: dict[str, str],
     branding's own files, and `result_sha256` each branding's patched disc hash.
     """
     patch = SACPatch()
-    patch.build = dict(build_id=build_id, abi=ABI, source_sha256=source_sha256,
-                       result_sha256=result_sha256, files=[])
+    patch.build = {"build_id": build_id, "abi": ABI, "source_sha256": source_sha256,
+                       "result_sha256": result_sha256, "files": []}
     entries = [(path, change, None) for path, change in sorted(files.items())]
     entries += [(path, change, branding) for branding, changes in branded_files.items()
                 for path, change in sorted(changes.items())]
     for index, (path, (original, patched), branding) in enumerate(entries):
         payload = f"files/{index:02}.bsdiff4"
-        entry = dict(path=path, payload=payload)
+        entry = {"path": path, "payload": payload}
         if branding:
             entry["branding"] = branding
         patch.build["files"].append(entry)
@@ -94,7 +94,7 @@ def build_iso(source, output):
             if module == 0:
                 result, binding = compile_frontend(data, imports, identity=identity, with_bindings=True)
             else:
-                vendor = module in CLANK_MODULES or module in (3, 9, 14, 21, 25)
+                vendor = module in VENDOR_MODULES
                 result, binding = compile_level(data, imports, module, vendor, identity=identity, with_bindings=True)
             replacements[filename] = data, result
             manifest["modules"][str(module)] = binding
@@ -103,11 +103,15 @@ def build_iso(source, output):
     manifest["source_sha256"] = source_hash
     data = output / "data"
     data.mkdir()
-    (data / "sac-runtime.json").write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+    (data / "sac-runtime.json").write_text(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")), encoding="utf-8"
+    )
     result_hashes = {}
     for branding, changes in branded.items():
         target = output / f"Secret Agent Clank - {branding}.iso"
-        write_patched_iso(source, target, {path: result for path, (_, result) in {**replacements, **changes}.items()})
+        files = {path: result for path, (_, result) in {**replacements, **changes}.items()}
+        files[IMAGE_ARCHIVE] = add_ratchet_actors(files[IMAGE_ARCHIVE])
+        write_patched_iso(source, target, files)
         result_hashes[branding] = sha256_file(target)
     patch = make_patch(build_id, source_hash, result_hashes, replacements, branded)
     (data / "patch" / "files").mkdir(parents=True)

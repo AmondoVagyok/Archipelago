@@ -9,6 +9,7 @@ from ..constants import (
     WEAPON_ORDER,
     vendor_location_name,
 )
+from ..core.menu_rewards import CHALLENGES
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,11 @@ class VendorScouts:
             for internal, name in TITAN_LOCATIONS.items() if name in location_ids})
         self.rewards = {}
         self.location_ids = location_ids
+        self.challenges = {location_ids[name] for name in CHALLENGES.values() if name in location_ids}
+
+    def challenge_request(self, server_locations):
+        return {"cmd": "LocationScouts", "locations": sorted(self.challenges.intersection(server_locations)),
+                "create_as_hint": 0}
 
     def request(self, server_locations, hint: bool = False, vendor_cases=(), vendor_locations=None):
         if vendor_locations is not None:
@@ -57,7 +63,7 @@ class VendorScouts:
         return {"cmd": "LocationScouts", "locations": locations, "create_as_hint": 2 if hint else 0}
 
     def update(self, items, item_name, player_name):
-        allowed = set(self.locations.values())
+        allowed = set(self.locations.values()) | self.challenges
         for item in items:
             if item.location in allowed:
                 self.rewards[item.location] = VendorReward(

@@ -2,6 +2,29 @@ import logging
 import random
 from collections.abc import Callable, Sequence
 
+from ..constants import (
+    CASE_ID_TO_CASE,
+    CASES_BY_OPERATIVE,
+    CHAPTER_ENTRIES,
+    CLANK_PICKUP_TO_INTERNAL,
+    DAMAGE_PERCENT,
+    EQUIPMENT_INTERNAL_TO_DISPLAY,
+    MISSION_COMPLETE_NAME,
+    PICKUP_LOCATION_BY_INTERNAL,
+    PICKUP_LOCATIONS,
+    VENDOR_LOCATION_NAMES,
+    VENDOR_LOCATIONS,
+    WEAPON_ORDER,
+    GoalOptions,
+    SACCases,
+    SACCheats,
+    SACFiller,
+    SACMissionLocations,
+    SACOperatives,
+    SACTraps,
+    vendor_unlocked_cases,
+)
+from ..patcher.release import load_runtime_build
 from .address_maps import BOLTS_ADDRESS
 from .bolt_rewards import BoltRewards
 from .inventories import (
@@ -16,32 +39,10 @@ from .inventories import (
     resolve_owned_cases,
 )
 from .main_menu import MainMenuNotice
+from .menu_rewards import MenuRewards
 from .notifications import ItemNotifications
-from ..constants import (
-    CASES_BY_OPERATIVE,
-    CASE_ID_TO_CASE,
-    CHAPTER_ENTRIES,
-    CLANK_PICKUP_TO_INTERNAL,
-    DAMAGE_PERCENT,
-    EQUIPMENT_INTERNAL_TO_DISPLAY,
-    MISSION_COMPLETE_NAME,
-    PICKUP_LOCATIONS,
-    PICKUP_LOCATION_BY_INTERNAL,
-    VENDOR_LOCATIONS,
-    VENDOR_LOCATION_NAMES,
-    WEAPON_ORDER,
-    GoalOptions,
-    SACCases,
-    SACCheats,
-    SACFiller,
-    SACMissionLocations,
-    SACOperatives,
-    SACTraps,
-    vendor_unlocked_cases,
-)
 from .patches import LocationHooks, Progression, WeaponMods, WrenchProgression
 from .permanent_runtime import PermanentRuntime
-from .quick_select import QuickSelectState
 from .ring_link import RingLink
 from .skill_points import SkillPointState
 from .skins import Skins
@@ -50,7 +51,6 @@ from .titanium_bolts import TitaniumBoltState
 from .traps import Traps
 from .vendor_rewards import VendorRewards
 from .xp_fillers import boost_nanotech, boost_weapon, equipped_weapon, owned_weapons
-from ..patcher.release import load_runtime_build
 
 logger = logging.getLogger("CommonClient")
 
@@ -87,6 +87,7 @@ class Core:
         self.skins = Skins(pine)
         self.native_runtime.skins = self.skins
         self.vendor_rewards = VendorRewards(pine, self.vendor, self._debug)
+        self.menu_rewards = MenuRewards(pine)
         self.native_runtime.presentation = self.vendor_rewards.text
         self.wrench = WrenchProgression(pine)
         self.native_runtime.wrench = self.wrench
@@ -112,7 +113,6 @@ class Core:
         self.pick_and_mix_goals = None
         self.planet_cases: dict[str, list[str]] | None = None
         self._goal_sent = False
-        self.quick_select   = QuickSelectState(pine)
 
         self._ap_owned: dict[str, dict[str, bool]] = {"ratchet": {}, "clank": {}}
         self._owned_cases: set[str] = set()
@@ -188,7 +188,6 @@ class Core:
         self.ratchet_challenges.invalidate()
         self.titanium_bolts.valid = False
         self.keycards.flags.pointer_address = None
-        self.keycards.root_pointer = None
 
     def _owned_equipment(self) -> dict[str, bool]:
         owned = dict(self._ap_owned["ratchet"])
@@ -233,11 +232,9 @@ class Core:
 
     def _strip_all_inventories(self) -> None:
         self.case.ratchet_items.strip_all()
-        self.case.clank_items.strip_all()
 
     def _reapply_all_inventories(self) -> None:
         self.case.ratchet_items.apply_all(self._owned_equipment())
-        self.case.clank_items.apply_all(self._ap_owned["clank"])
 
     def sync_from_ap(self, checked_locations: set[str]) -> None:
         self._checked_items.update(checked_locations)
@@ -377,7 +374,10 @@ class Core:
             return
 
         screen = self.case.case_menu.screen_address
-        playing = screen is not None and self.pine.read_int32(screen) == 0
+        screen_id = self.pine.read_int32(screen) if screen is not None else None
+        playing = screen_id == 0
+        self.menu_rewards.tick(self.native_runtime.menus.mailbox, screen_id, self.native_runtime.vendor_locations,
+                               self._checked_items, self.vendor_rewards.scouts)
         self.traps.tick(self.case.symbols, playing)
 
         current_case = CASE_ID_TO_CASE.get(self.case.case_id)
@@ -397,8 +397,8 @@ class Core:
             self.ratchet_challenges.sync()
             self.alien_codes.sync()
             hunt = self.keycards.hunt
-            self.alien_codes.bind(self.case.symbols, flag_pointer_address=(
-                hunt.pointer_address if (hunt.enabled or hunt.enable_address is not None) and self.case.case_id == 31 else None))
+            hunt_active = (hunt.enabled or hunt.enable_address is not None) and self.case.case_id == 31
+            self.alien_codes.bind(self.case.symbols, flag_pointer_address=hunt.pointer_address if hunt_active else None)
             self.ratchet_challenges.bind(self.case.symbols)
             self.titanium_bolts.bind(self.case.symbols)
             if not self.notifications.bind(self.case.symbols):
@@ -415,13 +415,22 @@ class Core:
         newly_accessible = self.case.case_menu.unlock_owned_missions(self._owned_cases)
         menu_screen = self.case.case_menu.screen_address
         if newly_accessible and menu_screen is not None and self.pine.read_int32(menu_screen) == 14:
-            self._debug("[SAC] New cases available: " + ", ".join(sorted(newly_accessible))
-                      + ". Fully close and reopen Case Files to refresh the list.")
+            self._debug(
+                "[SAC] New cases available: "
+                + ", ".join(sorted(newly_accessible))
+                + ". Fully close and reopen Case Files to refresh the list."
+            )
         self.case.case_menu.apply_access(self._owned_cases)
 
         self._report_checks(self.missions, self.missions.check_all(all_missions=self.missions_all()))
-        for inventory in (self.cutscenes, self.gadgetbot_challenges, self.special_challenges,
-                          self.ratchet_challenges, self.skill_points, self.keycards):
+        for inventory in (
+            self.cutscenes,
+            self.gadgetbot_challenges,
+            self.special_challenges,
+            self.ratchet_challenges,
+            self.skill_points,
+            self.keycards,
+        ):
             self._report_checks(inventory, inventory.check())
         self._check_goal()
 
@@ -439,13 +448,15 @@ class Core:
                 continue
             if name in PICKUP_LOCATION_BY_INTERNAL:
                 self._send_once(PICKUP_LOCATION_BY_INTERNAL[name])
-        for name in self.case.clank_items.check():
-            self._send_once(f"{name} (Pickup)")
         self._reapply_all_inventories()
 
         self.progression.sync()
-        for name in (*self.progression.level_checks(), *self.progression.nanotech_checks(self.case.symbols),
-                     *self.progression.ratchet_nanotech_checks(self.case.symbols), *self.stealth.checks()):
+        for name in (
+            *self.progression.level_checks(),
+            *self.progression.nanotech_checks(self.case.symbols),
+            *self.progression.ratchet_nanotech_checks(self.case.symbols),
+            *self.stealth.checks(),
+        ):
             self._send_once(name)
         self.weapon_mods.sync()
         self.wrench.sync()
@@ -461,19 +472,26 @@ class Core:
 
     def _check_goal(self):
         complete = self.missions._reported
-        klunk = (MISSION_COMPLETE_NAME[SACCases.KLUNKS_LAIR] in complete or
-                 self.missions.completed.get(CHAPTER_ENTRIES[SACCases.KLUNKS_LAIR][-1].name, False))
-        butterqwark = (MISSION_COMPLETE_NAME[SACCases.MADAM_BUTTERQWARK] in complete or
-                       self.missions.completed.get(SACMissionLocations.MADAM_BUTTERQWARK_QWARKOGRAPHY_CH_3, False))
-        all_qwark = all(MISSION_COMPLETE_NAME[case.name] in complete or
-                        (bool(CHAPTER_ENTRIES.get(case.name)) and
-                         all(self.missions.completed.get(entry.name, False) for entry in CHAPTER_ENTRIES[case.name]))
-                        for case in CASES_BY_OPERATIVE[SACOperatives.QWARK])
-        gadgetbots = all(MISSION_COMPLETE_NAME[case.name] in complete or
-                         all(self.missions.completed.get(entry.name, False)
-                             for entry in CHAPTER_ENTRIES[case.name])
-                         for case in CASES_BY_OPERATIVE[SACOperatives.GADGETBOTS])
-        ratchet = all(self.ratchet_challenges.completed.values())
+        klunk = MISSION_COMPLETE_NAME[SACCases.KLUNKS_LAIR] in complete or self.missions.completed.get(
+            CHAPTER_ENTRIES[SACCases.KLUNKS_LAIR][-1].name, False
+        )
+        butterqwark = MISSION_COMPLETE_NAME[SACCases.MADAM_BUTTERQWARK] in complete or self.missions.completed.get(
+            SACMissionLocations.MADAM_BUTTERQWARK_QWARKOGRAPHY_CH_3, False
+        )
+        all_qwark = all(
+            MISSION_COMPLETE_NAME[case.name] in complete
+            or (
+                bool(CHAPTER_ENTRIES.get(case.name))
+                and all(self.missions.completed.get(entry.name, False) for entry in CHAPTER_ENTRIES[case.name])
+            )
+            for case in CASES_BY_OPERATIVE[SACOperatives.QWARK]
+        )
+        gadgetbots = all(
+            MISSION_COMPLETE_NAME[case.name] in complete
+            or all(self.missions.completed.get(entry.name, False) for entry in CHAPTER_ENTRIES[case.name])
+            for case in CASES_BY_OPERATIVE[SACOperatives.GADGETBOTS]
+        )
+        ratchet = all(self.ratchet_challenges.completed[name] for name in self.ratchet_challenges.prison_names)
         conditions = {
             GoalOptions.DEFEAT_KLUNK: klunk,
             GoalOptions.QWARK_OPERA: butterqwark,
@@ -484,9 +502,11 @@ class Core:
             GoalOptions.ALIEN_CODES: self.alien_codes.all_found,
         }
         conditions[GoalOptions.ANY] = any(conditions.values())
-        reached = (bool(self.pick_and_mix_goals) and
-                   all(conditions.get(goal, False) for goal in self.pick_and_mix_goals)
-                   if self.pick_and_mix_goals is not None else conditions.get(self.goal, False))
+        reached = (
+            bool(self.pick_and_mix_goals) and all(conditions.get(goal, False) for goal in self.pick_and_mix_goals)
+            if self.pick_and_mix_goals is not None
+            else conditions.get(self.goal, False)
+        )
         if reached and not self._goal_sent:
             self.on_goal()
             self._goal_sent = True

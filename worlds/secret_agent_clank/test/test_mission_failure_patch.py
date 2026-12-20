@@ -1,5 +1,5 @@
-import os
 import json
+import os
 import struct
 import unittest
 from pathlib import Path
@@ -157,7 +157,7 @@ class NativeMissionFailureTests(unittest.TestCase):
                 CPU(memory).run(site, stop=site + 8)
                 core.case.check_mission_failure()
                 core.case.check_mission_failure()
-                send.assert_called_once_with('failed a mission')
+                send.assert_called_once_with("failed a mission")
 
     @unittest.skipUnless(os.environ.get("SAC_TEST_BUILD"), "Set SAC_TEST_BUILD to audit compiled bindings")
     def test_compiled_ratchet_failure_at_full_health_sends_once(self):
@@ -181,7 +181,7 @@ class NativeMissionFailureTests(unittest.TestCase):
                 player = core.case.active_player
                 player.pointer_address, player.state_kind, player.state_offset = 0x110000, "Ratchet", 0xAB4
                 memory.write_int32(0x110000, 0x120000)
-                memory.write_bytes(0x120274, struct.pack('<2f', 10, 10))
+                memory.write_bytes(0x120274, struct.pack("<2f", 10, 10))
                 core.case.check_death()
                 send.assert_not_called()
                 cpu = CPU(memory)
@@ -191,7 +191,7 @@ class NativeMissionFailureTests(unittest.TestCase):
                 self.assertEqual(player.health_sample(), (0x120000, 10))
                 for _ in range(3):
                     core.case.check_death()
-                send.assert_called_once_with('failed a mission')
+                send.assert_called_once_with("failed a mission")
                 # A subsequent player-death callback is still the same failure.
                 site = symbols["PLAYER_PlayerIsDeadRequestLevelRestart__FP6PLAYER"]
                 CPU(memory).run(site, stop=site + 8)

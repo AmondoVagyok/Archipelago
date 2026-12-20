@@ -18,23 +18,6 @@ class SACCheats:
     RATCHET_PACK = "Ratchet Pack"
 
 
-CHEAT_SKILL_POINT_THRESHOLD: dict[str, int] = {
-    SACCheats.BIG_HEADED_CLANK: 4,
-    SACCheats.BIG_HEADED_RATCHET: 8,
-    SACCheats.MIRRORED_LEVELS: 12,
-    SACCheats.WEAPON_SWITCHING: 16,
-    SACCheats.BIG_HEADED_ENEMIES: 20,
-    SACCheats.SUPER_BLOOM: 24,
-    SACCheats.OLD_TIMEY: 26,
-    SACCheats.EXPAT_EXCHANGE: 28,
-    SACCheats.BOLT_CONFUSION: 32,
-    SACCheats.PUMPKIN_HEADS: 40,
-    SACCheats.SNOWMAN_HEADS: 45,
-    SACCheats.KAPOW: 50,
-    SACCheats.RATCHET_PACK: 65,
-}
-
-
 @dataclass(frozen=True)
 class SACTraps:
     WEAPON_SWITCHING = "Weapon Switching Trap"
@@ -60,7 +43,7 @@ TRAP_LINK_SEND: dict[str, str] = {
     SACTraps.GADGETRON_DEBT: "Market Crash Trap",
     SACTraps.DAMAGE: "Damage Trap",
     SACTraps.BIG_HEADED: SACTraps.BIG_HEADED,
-    SACTraps.BOLT_CONFUSION: SACTraps.BOLT_CONFUSION,
+    SACTraps.BOLT_CONFUSION: "Confusion Trap",
 }
 TRAP_LINK_RECEIVE: dict[str, str] = {
     **{trap: trap for trap in ALL_TRAPS},
@@ -68,6 +51,7 @@ TRAP_LINK_RECEIVE: dict[str, str] = {
     "Flip Horizontal Trap": SACTraps.MIRRORED_LEVELS,
     "Screen Flip Trap": SACTraps.MIRRORED_LEVELS,
     "Tool Swap Trap": SACTraps.WEAPON_SWITCHING,
+    "Reverse Controls Trap": SACTraps.BOLT_CONFUSION,
     "One Hit Trap": SACTraps.ONE_HP,
     "Player Money Trap": SACTraps.GADGETRON_DEBT,
     "Expensive Stocks": SACTraps.GADGETRON_DEBT,

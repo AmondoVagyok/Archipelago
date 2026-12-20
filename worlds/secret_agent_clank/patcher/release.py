@@ -5,8 +5,8 @@
 
 Both come from the same `patcher.build` run; replace them together.
 """
-from importlib.resources import files
 import json
+from importlib.resources import files
 
 from .container import BUILD_FILE, SACPatch
 

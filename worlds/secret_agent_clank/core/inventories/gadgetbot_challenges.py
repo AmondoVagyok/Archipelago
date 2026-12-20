@@ -1,7 +1,7 @@
 
 from ...constants import GADGETBOT_CHALLENGE_FLAGS
-from .case_events import EventFlagInventory
 from ...pypine import Pine
+from .case_events import EventFlagInventory
 
 
 class GadgetbotChallengeInventory(EventFlagInventory):

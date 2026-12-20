@@ -43,14 +43,14 @@ class Entitlements(Patch):
         # Copy AP ownership into the gadget list, then continue into the game's object init.
         owned = gadget_base + GADGET_OWNED_OFFSET
         return packed([
-            *m.li32(m.T0, table),                          # t0 = table
-            *m.li32(m.T1, owned),                          # t1 = owned
-            m.addiu(m.T2, m.T0, 0x28),                      # t2 = table end
-            m.lbu(m.T3, 0, m.T0),                           # loop: t3 = *t0
-            m.beq(m.T3, m.ZERO, 2), m.addiu(m.T3, m.T3, -1),  # unmanaged skips store; delay subtracts 1
-            m.sw(m.T3, 0, m.T1),                            # *t1 = t3
-            m.addiu(m.T0, m.T0, 1),                         # next table slot
-            m.bne(m.T0, m.T2, -6), m.addiu(m.T1, m.T1, GADGET_STRIDE),  # loop; delay advances GadgetData slot
+            *m.li32(m.T0, table),
+            *m.li32(m.T1, owned),
+            m.addiu(m.T2, m.T0, 0x28),
+            m.lbu(m.T3, 0, m.T0),
+            m.beq(m.T3, m.ZERO, 2), m.addiu(m.T3, m.T3, -1),  # unmanaged slots skip the store
+            m.sw(m.T3, 0, m.T1),
+            m.addiu(m.T0, m.T0, 1),
+            m.bne(m.T0, m.T2, -6), m.addiu(m.T1, m.T1, GADGET_STRIDE),
             m.lbu(m.T3, 0, m.T0), m.addiu(m.T3, m.T3, 1), m.sb(m.T3, 0, m.T0),  # invocation counter
             jump(fallback), 0,
         ])

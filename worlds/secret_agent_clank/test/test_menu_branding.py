@@ -1,9 +1,9 @@
 import io
 import os
-from pathlib import Path
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
 from ..patcher import menu_branding as branding
 from ..patcher.filenames import IMAGE_ARCHIVE
@@ -71,7 +71,7 @@ class TestMenuBranding(unittest.TestCase):
                     self.assertEqual(old.read(name), new.read(name), name)
             before, after = old.read(branding.MEMBER), new.read(branding.MEMBER)
         self.assertEqual(len(before), len(after))
-        changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
+        changed = [i for i, (a, b) in enumerate(zip(before, after, strict=True)) if a != b]
         self.assertGreater(len(changed), 1000)
         for index in changed:
             y, x = divmod(index - branding.PIXELS, branding.WIDTH)

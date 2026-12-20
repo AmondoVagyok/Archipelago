@@ -1,22 +1,22 @@
 import json
 import os
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
-from ..core import Core
-from ..core.permanent_runtime import PermanentRuntime
-from ..core.patches import LocationHooks, PatchSet, StartingCase
-from ..core.patches.patch import Patch
-from ..core.patches.loader_state import LoaderStateReader
-from .test_runtime import Memory
 from ..client.game_worker import GameRuntime
+from ..core import Core
+from ..core.patches import LocationHooks, PatchSet, StartingCase
+from ..core.patches.frontend_build import compile_frontend
 from ..core.patches.identity import WrongPatchedGame
+from ..core.patches.level_build import compile_level
+from ..core.patches.loader_state import LoaderStateReader
+from ..core.patches.patch import Patch
+from ..core.patches.snr2 import resident_exports
+from ..core.permanent_runtime import PermanentRuntime
 from ..patcher.filenames import EXECUTABLE, MODULE_FILES
 from ..patcher.iso import ISOImage
-from ..core.patches.snr2 import resident_exports
-from ..core.patches.level_build import compile_level
-from ..core.patches.frontend_build import compile_frontend
+from .test_runtime import Memory
 
 
 class ISOOnlyRuntimeTests(unittest.TestCase):
@@ -26,15 +26,19 @@ class ISOOnlyRuntimeTests(unittest.TestCase):
         memory.disconnect = Mock()
         memory.set_slot = Mock()
         memory.get_game_id = Mock(return_value="SCUS-97623")
+        memory.is_connected = Mock(return_value=True)
         with patch("worlds.secret_agent_clank.client.game_worker.Pine", return_value=memory):
             worker = GameRuntime(Mock(), permanent_build=None)
         self.assertIsNotNone(worker.permanent_build)
         worker.core.native_runtime.verify = Mock(side_effect=WrongPatchedGame("clean ISO"))
-        with self.assertRaises(WrongPatchedGame):
-            worker.dispatch("connect", 28011)
+        for _ in range(2):
+            ready, reason = worker.dispatch("connect", 28011)
+            self.assertFalse(ready)
+            self.assertIn("clean ISO", reason)
         self.assertFalse(worker.connected)
         self.assertEqual(memory.writes, [])
-        memory.disconnect.assert_called_once()
+        with self.assertRaises(ConnectionError):
+            worker.dispatch("tick", ())
 
     def test_default_core_uses_verified_disc_runtime(self):
         core = Core(Memory())
@@ -64,7 +68,7 @@ class ISOCompilerCompatibilityTests(unittest.TestCase):
             for module, filename in MODULE_FILES.items():
                 with self.subTest(module=module):
                     record = build["modules"][str(module)]
-                    args = dict(identity=bytes.fromhex(record["identity"]), with_bindings=True)
+                    args = {"identity": bytes.fromhex(record["identity"]), "with_bindings": True}
                     if module == 0:
                         compiled, bindings = compile_frontend(iso.read_file(filename), imports, **args)
                     else:

@@ -5,6 +5,7 @@ from BaseClasses import CollectionState
 from Fill import distribute_items_restrictive
 from rule_builder.rules import False_, Has, True_
 from test.general import gen_steps, setup_multiworld
+
 from worlds.AutoWorld import call_all
 
 from ..constants import (
@@ -20,8 +21,8 @@ from ..constants import (
     SACCases,
     SACClankGadgets,
     SACClankWeapons,
-    SACProgressiveClankWeapons,
     SACPickups,
+    SACProgressiveClankWeapons,
     SACRatchetWeapons,
     vendor_location_name,
     vendor_unlocked_cases,
@@ -52,28 +53,28 @@ def setup_vendor_world(world_type, options=None):
 
 
 class VendorAccessTests(unittest.TestCase):
-    def test_ratchet_vendor_stock_requires_pda_and_has_reachable_stock(self):
+    def test_ratchet_stock_sells_in_any_open_shop(self):
+        options = {"operatives": {"Ratchet": 1}, "goal": "ratchet_prison_escape", "nanotech_checks": False, "ng_plus": 1}
+        clank_shops_closed = {case: False_() for case, rule in vendor_access.VENDOR_REQUIREMENTS.items()
+                              if CASE_NAME_TO_CASE[case].operative != "Ratchet"}
         for mode in ("cases", "progressive_planet"):
-            with self.subTest(mode=mode):
-                m = setup_multiworld(SecretAgentClankWorld, seed=12345, options={
-                    'operatives': {'Ratchet': 1}, 'goal': 'ratchet_prison_escape',
-                    'nanotech_checks': False, 'infobots': mode, 'ng_plus': 1})
-                world = m.worlds[1]
-                self.assertTrue(world.has_vendor)
-                locations = [loc for loc in m.get_locations(1) if loc.name in VENDOR_CASES]
-                self.assertTrue(locations)
-                state = m.get_all_state(False)
-                for location in locations:
-                    self.assertTrue(location.can_reach(state), location.name)
-                while state.has(SACRatchetWeapons.RATCHETPDA, 1):
-                    state.remove(world.create_item(SACRatchetWeapons.RATCHETPDA))
-                ratchet_stock = [location for location in locations
-                                 if CASE_NAME_TO_CASE[VENDOR_CASES[location.name]].operative == "Ratchet"]
-                self.assertTrue(ratchet_stock)
-                for location in ratchet_stock:
-                    self.assertFalse(location.can_reach(state), location.name)
-                distribute_items_restrictive(m)
-                self.assertTrue(m.fulfills_accessibility())
+            for clank_shops in (True, False):
+                with self.subTest(mode=mode, clank_shops=clank_shops), patch.dict(
+                        vendor_access.VENDOR_REQUIREMENTS, {} if clank_shops else clank_shops_closed):
+                    m = setup_multiworld(SecretAgentClankWorld, seed=12345, options={**options, "infobots": mode})
+                    world = m.worlds[1]
+                    state = m.get_all_state(False)
+                    ratchet_stock = [loc for loc in m.get_locations(1) if loc.name in VENDOR_CASES
+                                     and CASE_NAME_TO_CASE[VENDOR_CASES[loc.name]].operative == "Ratchet"]
+                    self.assertTrue(ratchet_stock)
+                    while state.has(SACRatchetWeapons.RATCHETPDA, 1):
+                        state.remove(world.create_item(SACRatchetWeapons.RATCHETPDA))
+                    # The PDA only opens Ratchet's own shop.
+                    for location in ratchet_stock:
+                        self.assertEqual(location.can_reach(state), clank_shops, location.name)
+                    if clank_shops:
+                        distribute_items_restrictive(m)
+                        self.assertTrue(m.fulfills_accessibility())
 
     def test_seed_options_filter_shared_catalog(self):
         for ng_plus in (0, 1, 2):
@@ -130,7 +131,8 @@ class VendorAccessTests(unittest.TestCase):
         state = CollectionState(m)
         names = (vendor_location_name(SACRatchetWeapons.SHOCKROCKET),
                  vendor_location_name(SACClankGadgets.BOLTGRABBER),
-                 vendor_location_name(SACClankGadgets.CLANKPDA), TITAN_LOCATIONS["shockrocket"], VENDOR_MODS[0].location)
+                 vendor_location_name(SACClankGadgets.CLANKPDA),
+                 TITAN_LOCATIONS["shockrocket"], VENDOR_MODS[0].location)
         for name in names:
             self.assertEqual(m.get_location(name, 1).parent_region.name, VENDOR_CASES[name])
             self.assertFalse(m.get_location(name, 1).can_reach(state))
@@ -150,27 +152,27 @@ class VendorAccessTests(unittest.TestCase):
 
     def test_all_catalog_gates_match_client_case_ownership_in_every_access_mode(self):
         for mode in ("cases", "progressive_planet"):
-            m = setup_multiworld(SecretAgentClankWorld, seed=12345,
-                                 options={"ng_plus": 1, "infobots": mode})
+            m = setup_multiworld(SecretAgentClankWorld, seed=12345, options={"ng_plus": 1, "infobots": mode})
             world = m.worlds[1]
             locations = [loc for loc in m.get_locations(1) if loc.name in VENDOR_CASES]
             self.assertEqual({loc.name for loc in locations}, set(VENDOR_CASES))
-            self.assertTrue(all("(Clank)" in case or "(Ratchet)" in case
-                                for case in VENDOR_CASES.values()))
+            self.assertTrue(all("(Clank)" in case or "(Ratchet)" in case for case in VENDOR_CASES.values()))
             for loc in locations:
                 world.set_rule(loc, vendor_access.CaseOwnershipRule(VENDOR_CASES[loc.name]))
             state = CollectionState(m)
             received = [item.name for item in m.precollected_items[1]]
-            items = [item for item in m.itempool if item.name.startswith("Case File")
-                     or item.name.startswith("Progressive")]
+            items = [
+                item for item in m.itempool if item.name.startswith("Case File") or item.name.startswith("Progressive")
+            ]
             for item in [None, *items]:
                 if item is not None:
                     state.collect(item)
                     received.append(item.name)
                 owned = resolve_owned_cases(received, planet_cases=world.planet_cases)
                 for loc in locations:
-                    self.assertEqual(loc.access_rule(state), VENDOR_CASES[loc.name] in owned,
-                                     (mode, loc.name, received))
+                    self.assertEqual(
+                        loc.access_rule(state), VENDOR_CASES[loc.name] in owned, (mode, loc.name, received)
+                    )
 
     def test_every_purchase_needs_enemy_access(self):
         with patch.object(vendor_access, "HasEnemyAccess", False_):
@@ -187,10 +189,11 @@ class VendorAccessTests(unittest.TestCase):
             self.assertEqual(case.name in VENDOR_REQUIREMENT_ITEMS, has_vendor, case.name)
         self.assertTrue(set(VENDOR_CASES.values()) <= set(VENDOR_REQUIREMENT_ITEMS))
         owned = {SACCases.HIGH_ROLLERS_CASINO, SACCases.BOLTAIRE_GEM_WING, SACCases.ASYANICA_ROOFTOPS}
-        self.assertEqual(vendor_unlocked_cases(owned, [SACClankGadgets.HOLOMONOCLE]),
-                         {SACCases.ASYANICA_ROOFTOPS})
-        self.assertEqual(vendor_unlocked_cases(owned, [SACClankGadgets.HOLOMONOCLE, SACClankWeapons.CUFFLINK]),
-                         {SACCases.ASYANICA_ROOFTOPS, SACCases.HIGH_ROLLERS_CASINO})
+        self.assertEqual(vendor_unlocked_cases(owned, [SACClankGadgets.HOLOMONOCLE]), {SACCases.ASYANICA_ROOFTOPS})
+        self.assertEqual(
+            vendor_unlocked_cases(owned, [SACClankGadgets.HOLOMONOCLE, SACClankWeapons.CUFFLINK]),
+            {SACCases.ASYANICA_ROOFTOPS, SACCases.HIGH_ROLLERS_CASINO},
+        )
 
     def test_casino_vendor_accepts_progressive_cufflink_unlock(self):
         owned = {SACCases.HIGH_ROLLERS_CASINO}
@@ -199,14 +202,16 @@ class VendorAccessTests(unittest.TestCase):
         self.assertEqual(vendor_unlocked_cases(owned, [SACClankGadgets.HOLOMONOCLE]), set())
         self.assertEqual(vendor_unlocked_cases(set(), [SACClankGadgets.HOLOMONOCLE, progressive]), set())
         for count in (1, 4, 8):
-            self.assertEqual(vendor_unlocked_cases(
-                owned, [SACClankGadgets.HOLOMONOCLE] + [progressive] * count), owned)
+            self.assertEqual(vendor_unlocked_cases(owned, [SACClankGadgets.HOLOMONOCLE] + [progressive] * count), owned)
 
     def test_reported_four_checks_reachable_with_all_items(self):
         m = setup_vendor_world(SecretAgentClankWorld, options={"ng_plus": 1})
         state = m.get_all_state(False)
-        for name in (vendor_location_name(SACClankGadgets.CLANKPDA),
-                     vendor_location_name(SACRatchetWeapons.SHOCKROCKET),
-                     vendor_location_name(SACClankGadgets.BOLTGRABBER), TITAN_LOCATIONS["shockrocket"]):
+        for name in (
+            vendor_location_name(SACClankGadgets.CLANKPDA),
+            vendor_location_name(SACRatchetWeapons.SHOCKROCKET),
+            vendor_location_name(SACClankGadgets.BOLTGRABBER),
+            TITAN_LOCATIONS["shockrocket"],
+        ):
             self.assertTrue(m.get_location(name, 1).can_reach(state), name)
         self.assertEqual(len(m.itempool), len(m.get_unfilled_locations(1)))

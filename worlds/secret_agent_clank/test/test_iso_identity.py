@@ -2,7 +2,12 @@ import struct
 import unittest
 
 from ..core.patches.identity import (
-    CodeProbe, PatchedGameGuard, WrongPatchedGame, executable_crc, read_pcsx2_crc, stamp_executable,
+    CodeProbe,
+    PatchedGameGuard,
+    WrongPatchedGame,
+    executable_crc,
+    read_pcsx2_crc,
+    stamp_executable,
 )
 
 

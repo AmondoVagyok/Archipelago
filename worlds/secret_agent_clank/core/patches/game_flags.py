@@ -5,9 +5,6 @@ from .patch import Patch
 
 class GameFlags(Patch):
     SLOT_COUNT = 40
-    UNMANAGED = 0
-    UNCHECKED = 1
-    CHECKED = 2
 
     def __init__(self, pine):
         super().__init__(pine)
@@ -45,14 +42,14 @@ class GameFlags(Patch):
 
     @staticmethod
     def _build_routine(table, fallback, *, record):
-        # a0 = gadget id
+        # Words 1 and 7 are branch placeholders, filled in below.
         code = [
-            m.sltiu(m.V0, m.A0, 40),           # v0 = (a0 < 40) ? 1 : 0
-            0, 0,                              # [1]=beq placeholder, [2]=its delay slot
-            *m.li32(m.T0, table),              # t0 = table
-            m.addu(m.T0, m.T0, m.A0),          # t0 = table + gadget id
-            m.lbu(m.V0, 0, m.T0),              # v0 = *t0 (current flag byte)
-            0, 0,                              # [7]=beq placeholder, [8]=its delay slot
+            m.sltiu(m.V0, m.A0, 40),
+            0, 0,
+            *m.li32(m.T0, table),
+            m.addu(m.T0, m.T0, m.A0),
+            m.lbu(m.V0, 0, m.T0),
+            0, 0,
         ]
         code += ([m.addiu(m.V0, m.ZERO, 2), m.sb(m.V0, 0, m.T0), m.jr(m.RA), 0] if record
                  else [m.addiu(m.V0, m.V0, -1), m.jr(m.RA), 0])

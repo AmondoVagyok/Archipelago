@@ -2,17 +2,28 @@ import struct
 import unittest
 from unittest.mock import Mock
 
-from ..constants import MISSION_COMPLETE_NAME, GoalOptions, SACCases
+from ..constants import CASE_MODULES, MISSION_COMPLETE_NAME, VENDOR_REQUIREMENT_ITEMS, GoalOptions, SACCases
+from ..constants.planets import ALL_CASES
 from ..core import CASE_LABELS, Core, NativeRuntime, module_counts
 from ..core.inventories import AlienCodeInventory, KeycardInventory, MissionInventory
 from ..locations import ALIEN_CODE_FLAGS, ALIEN_CODE_LOCATIONS, KEYCARD_LOCATIONS
 from .test_runtime import TEST_BUILD, Memory
-from ..constants.planets import ALL_CASES
 
 
 class NativeRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.p = Memory()
+
+    def test_shipped_shops_match_client_including_countess_villa(self):
+        runtime = NativeRuntime(self.p, Mock(), Mock())
+        runtime.configure_vendors(VENDOR_REQUIREMENT_ITEMS)
+        shipped = {int(module) for module, record in TEST_BUILD["modules"].items() if record.get("vendor")}
+        self.assertEqual(shipped, runtime.vendor_modules)
+        villa = CASE_MODULES[SACCases.COUNTESS_VILLA]
+        self.assertIn(villa, shipped)
+        objects = TEST_BUILD["modules"][str(villa)]["objects"]
+        self.assertTrue(objects["vendor_catalog"]["location_descriptors"])
+        self.assertIsNotNone(objects["presentation"]["mailbox"])
 
     def test_vendor_selection_uses_native_modules_and_shared_cases(self):
         runtime = NativeRuntime(Memory(), Mock(), Mock())
@@ -79,9 +90,7 @@ class AlienFlagTests(unittest.TestCase):
         cards = KeycardInventory(p)
         values = {0xAA: bytes([7]), 0xCB: bytes([0])}
         cards.flags.read = lambda index: values[index]
-        cards._door_is_open = Mock(return_value=True)
         self.assertEqual(len(cards.check()), 3)
-        self.assertTrue(cards.door_opened)
         self.assertFalse(cards.chalice_collected)
         core = Core(p, permanent_build=TEST_BUILD)
         core.keycards = cards

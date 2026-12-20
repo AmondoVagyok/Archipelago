@@ -87,10 +87,10 @@ VENDOR_MODS = tuple(mod for mod in WEAPON_MODS if mod.mod_id not in CHALLENGE_MO
 CHALLENGE_MODS = tuple(mod for mod in WEAPON_MODS if mod.mod_id in CHALLENGE_MOD_IDS)
 
 def enabled_challenge_mods(characters):
-    return CHALLENGE_MODS if 'Ratchet' in characters else ()
+    return CHALLENGE_MODS if "Ratchet" in characters else ()
 
 
 def enabled_mods(characters, ng_plus):
     return tuple(mod for mod in VENDOR_MODS
-                 if ('Clank' if mod.ng_plus else 'Ratchet') in characters
+                 if ("Clank" if mod.ng_plus else "Ratchet") in characters
                  and (not mod.ng_plus or ng_plus > 0))

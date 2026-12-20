@@ -14,7 +14,7 @@ def setup_options_from_slot_data(world: "SecretAgentClankWorld") -> None:
         return
     world.passthrough = passthrough
     for name in SLOT_DATA_OPTIONS:
-        value = passthrough[name]
+        value = passthrough.get(name, False) if name == "treehouse_ratchet_challenges" else passthrough[name]
         if isinstance(value, dict):
             value = dict(value)  # option dicts only take a plain dict, not the Counter as_dict gives
         setattr(world.options, name, type(getattr(world.options, name)).from_any(value))

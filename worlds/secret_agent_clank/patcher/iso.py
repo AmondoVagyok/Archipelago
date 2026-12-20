@@ -1,9 +1,9 @@
 """We only ever patch one known disc, and the patcher checks its SHA-256 before
 using it, so this doesn't try to handle ISO9660 features that disc doesn't use.
 """
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
-import hashlib
 from pathlib import Path
 from typing import BinaryIO
 

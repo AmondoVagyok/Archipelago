@@ -4,15 +4,18 @@ disc file, listed in sac-build.json. So one patched ISO works for every seed
 made with the same build.
 """
 import json
-from pathlib import Path
 import zipfile
+from pathlib import Path
 
 import bsdiff4
+
 from settings import get_settings
 from worlds.Files import APAutoPatchInterface
 
+from .filenames import IMAGE_ARCHIVE
 from .iso import ISOImage, Progress, scaled, sha256_file, write_patched_iso
 from .menu_branding import app_branding
+from .ratchet_actors import add_ratchet_actors
 
 BUILD_FILE = "sac-build.json"
 
@@ -84,6 +87,9 @@ class SACPatch(APAutoPatchInterface):
             iso = ISOImage(stream)
             patched = {file["path"]: bsdiff4.patch(iso.read_file(file["path"]), self.deltas[file["payload"]])
                        for file in self.build["files"] if file.get("branding", branding) == branding}
+
+        # The actor models are built from the player's own disc, not shipped in the patch.
+        patched[IMAGE_ARCHIVE] = add_ratchet_actors(patched[IMAGE_ARCHIVE])
 
         # Write to a temporary file so a half-written ISO never has the real name.
         temporary = target.with_name(target.name + ".tmp")

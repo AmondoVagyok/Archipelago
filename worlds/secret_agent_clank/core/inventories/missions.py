@@ -12,11 +12,10 @@ from ...constants import (
     SACCases,
     SACCutsceneLocations,
 )
-from ..case_menu import CASE_LABELS
-from ..symbols import RuntimeSymbols
 from ...constants.planets import Case
 from ...pypine import Pine
-
+from ..case_menu import CASE_LABELS
+from ..symbols import RuntimeSymbols
 
 _CHAPTER_TABLE_OFFSET = 0
 _CHAPTER_TABLE_SLOTS = 33
@@ -165,7 +164,7 @@ class MissionInventory:
         if addresses is None or len(addresses) != len(entries):
             return newly
         values = self.pine.batch_read_int32(addresses)
-        for entry, value in zip(entries, values):
+        for entry, value in zip(entries, values, strict=True):
             now = value == MissionFlag.UNLOCKED_COMPLETED and self._cutscene_seen(entry.name)
             flipped = now and entry.name not in self._reported
             self.completed[entry.name] = now or self.completed.get(entry.name, False)

@@ -2,8 +2,9 @@ import unittest
 
 from BaseClasses import CollectionState
 from Fill import distribute_items_restrictive
-from Options import OptionError
 from test.general import setup_multiworld
+
+from Options import OptionError
 
 from ..constants import KEYCARD_BITS, KEYCARD_ITEMS, SACClankGadgets
 from ..core import Core, module_counts
@@ -79,7 +80,7 @@ class KeycardHuntTests(unittest.TestCase):
         values = {0xAA: b"\0", 0xCB: b"\0"}
         cards.flags.read = lambda index: values[index]
         core.apply_inventory(ratchet={}, clank={}, received_names=list(KEYCARD_ITEMS))
-        self.assertTrue(cards.has_all)
+        self.assertEqual(cards.hunt.mask, 7)
         self.assertEqual(cards.check(), [])
         self.assertFalse(cards.chalice_collected)
         self.assertEqual(core.pine.writes, [])
@@ -88,7 +89,7 @@ class KeycardHuntTests(unittest.TestCase):
         cards.sync_from_ap(set(KEYCARD_BITS))
         self.assertEqual(cards.check(), [])
         cards.hunt.receive([])
-        self.assertFalse(cards.has_all, "Physical pickups must not bypass shuffled ownership")
+        self.assertNotEqual(cards.hunt.mask, 7, "Physical pickups must not bypass shuffled ownership")
 
     def test_native_reader_uses_ap_cards_without_touching_save_flags(self):
         p = Memory()

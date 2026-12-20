@@ -22,6 +22,8 @@ _VENDOR = VendorCaseRule(SACCases.HIGH_ROLLERS_CASINO)
 _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.HIGH_ROLLERS_CASINO, (
+    SACLocation("The Paradis Des Tricheurs Casino (Clank) - High-Rollers Casino: Solve an Omni-Key Puzzle",
+                SACLocationType.OMNI_KEY, HasAll(SACClankGadgets.HOLOMONOCLE, SACClankGadgets.OMNIKEY)),
     SACLocation(SACPickups.HIGH_ROLLERS_CASINO_HOLO_MONOCLE, SACLocationType.CLANK_GADGET),
     SACLocation(SACTitaniumBoltLocations.HIGH_ROLLERS_CASINO_1,
                 SACLocationType.TITANIUM_BOLT, HasAll(SACClankGadgets.HOLOMONOCLE, SACClankGadgets.OMNIKEY),

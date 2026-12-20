@@ -38,4 +38,6 @@ class Patch:
 
 def capture(pine, edits):
     originals = read_blocks(pine, [(address, len(replacement)) for address, replacement in edits])
-    return [Patch(address, original, replacement) for (address, replacement), original in zip(edits, originals)]
+    return [
+        Patch(address, original, replacement) for (address, replacement), original in zip(edits, originals, strict=True)
+    ]

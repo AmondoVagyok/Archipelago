@@ -5,14 +5,14 @@ from .gain_storage import GainStorage
 from .game_flags import GameFlags
 from .hooks import LocationHooks
 from .keycard_hunt import KeycardHunt
-from .loader_state import StartupBarrierLost, LoaderStateReader
+from .loader_state import LoaderStateReader, StartupBarrierLost
 from .mission_travel import MissionTravel
 from .patch import PatchSet
 from .plan import PatchPlan
 from .progression import Progression
 from .starting_case import StartingCase
 from .storage import free_blocks, storage_address
-from .titan_vendor import TitanOffers, TitanPrice, TitanVendor
+from .titan_vendor import TitanPrice, TitanVendor
 from .vendor_catalog import VendorCatalog
 from .vendor_presentation import VendorPresentation
 from .vendor_tabs import VendorTabs
@@ -36,7 +36,6 @@ __all__ = [
     "PatchSet",
     "Progression",
     "StartingCase",
-    "TitanOffers",
     "TitanPrice",
     "TitanVendor",
     "VendorCatalog",

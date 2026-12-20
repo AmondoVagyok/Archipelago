@@ -21,7 +21,9 @@ def prepare_vendor_icon(pine, symbols, arena):
     low = invalidation[2] & 65535
     cache = ((invalidation[0] & 65535) << 16) + (low - 65536 if low & 32768 else low)
     root = files(__package__.split(".core.")[0]).joinpath("icon")
-    pixels = root.joinpath("archipelago-icon.indices").read_bytes() + root.joinpath("archipelago-icon.clut").read_bytes()
+    pixels = (
+        root.joinpath("archipelago-icon.indices").read_bytes() + root.joinpath("archipelago-icon.clut").read_bytes()
+    )
     if len(pixels) != 2048:
         raise ValueError("Unexpected AP icon asset size")
     source = arena.allocate(pixels)
@@ -43,18 +45,30 @@ def prepare_vendor_icon(pine, symbols, arena):
         # t1 = source, t2 = destination; preserve state, desired mode and v0.
         emit(m.addiu(m.T3, m.ZERO, 512))
         label(name)
-        emit(m.lw(m.T5, 0, m.T1), m.sw(m.T5, 0, m.T2),
-             m.addiu(m.T1, m.T1, 4), m.addiu(m.T2, m.T2, 4), m.addiu(m.T3, m.T3, -1))
+        emit(
+            m.lw(m.T5, 0, m.T1),
+            m.sw(m.T5, 0, m.T2),
+            m.addiu(m.T1, m.T1, 4),
+            m.addiu(m.T2, m.T2, 4),
+            m.addiu(m.T3, m.T3, -1),
+        )
         branch(m.bne(m.T3, m.ZERO, 0), name)
 
     emit(m.addiu(m.T0, m.ZERO, 73))
     branch(m.bne(m.A0, m.T0, 0), "vanilla")
     emit(*native[:4], native[5])
     branch(m.beq(m.V0, m.ZERO, 0), "return")
-    emit(*m.li32(m.T0, state), *m.li32(m.T1, pause + 12), m.lw(m.T1, 0, m.T1),
-         m.xori(m.T2, m.T1, 8), m.sltiu(m.T2, m.T2, 1),
-         m.xori(m.T4, m.T1, 16), m.sltiu(m.T4, m.T4, 1), m.or_(m.T4, m.T4, m.T2),
-         m.lw(m.T1, 0, m.T0))
+    emit(
+        *m.li32(m.T0, state),
+        *m.li32(m.T1, pause + 12),
+        m.lw(m.T1, 0, m.T1),
+        m.xori(m.T2, m.T1, 8),
+        m.sltiu(m.T2, m.T2, 1),
+        m.xori(m.T4, m.T1, 16),
+        m.sltiu(m.T4, m.T4, 1),
+        m.or_(m.T4, m.T4, m.T2),
+        m.lw(m.T1, 0, m.T0),
+    )
     branch(m.beq(m.V0, m.T1, 0), "known")
     branch(m.beq(m.T4, m.ZERO, 0), "return")
     emit(m.lw(m.T2, 0x34, m.V0), *m.li32(m.T3, 0x00200020))

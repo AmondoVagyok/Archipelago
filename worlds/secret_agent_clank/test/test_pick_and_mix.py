@@ -3,19 +3,19 @@ from itertools import combinations
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from Options import OptionError
 from test.general import setup_multiworld
 
-from ..constants import MISSION_COMPLETE_NAME, GoalOptions, SACCases
+from Options import OptionError
+
+from ..constants import CASES_BY_OPERATIVE, MISSION_COMPLETE_NAME, GoalOptions, SACCases, SACOperatives
+from ..constants.clank_gadgets import SACClankGadgets
+from ..constants.missions import SACMissionLocations
 from ..core import Core
+from ..locations import ALL_ALIEN_CODES_EVENT
 from ..options import Goal, PickAndMixGoals, SecretAgentClankOptions, sac_option_groups
 from ..universal_tracker import setup_options_from_slot_data
 from ..world import SecretAgentClankWorld
 from .test_runtime import TEST_BUILD, Memory
-from ..constants import CASES_BY_OPERATIVE, SACOperatives
-from ..constants.missions import SACMissionLocations
-from ..locations import ALL_ALIEN_CODES_EVENT
-from ..constants.clank_gadgets import SACClankGadgets
 
 
 class QwarkGoalDetectionTests(unittest.TestCase):
@@ -47,30 +47,30 @@ class QwarkGoalDetectionTests(unittest.TestCase):
 
 class PickAndMixTests(unittest.TestCase):
     def test_option_layout_has_dropdown_and_no_toggle(self):
-        self.assertEqual(Goal.from_any('pick_and_mix').value, GoalOptions.PICK_AND_MIX)
-        self.assertNotIn('pick_and_mix', SecretAgentClankOptions.type_hints)
+        self.assertEqual(Goal.from_any("pick_and_mix").value, GoalOptions.PICK_AND_MIX)
+        self.assertNotIn("pick_and_mix", SecretAgentClankOptions.type_hints)
         self.assertEqual(sac_option_groups[0].options, [Goal, PickAndMixGoals])
 
     def test_each_pair_generates_one_combined_victory(self):
         for goals in combinations(sorted(PickAndMixGoals.valid_keys), 2):
             with self.subTest(goals=goals):
                 mw = setup_multiworld(SecretAgentClankWorld, options={
-                    'goal': 'pick_and_mix', 'pick_and_mix_goals': set(goals)})
-                victories = [loc for loc in mw.get_locations(1) if loc.name.startswith('Victory:')]
-                self.assertEqual([loc.name for loc in victories], ['Victory: Pick and Mix'])
+                    "goal": "pick_and_mix", "pick_and_mix_goals": set(goals)})
+                victories = [loc for loc in mw.get_locations(1) if loc.name.startswith("Victory:")]
+                self.assertEqual([loc.name for loc in victories], ["Victory: Pick and Mix"])
 
     def test_empty_and_disabled_goals_fail(self):
-        with self.assertRaisesRegex(OptionError, 'at least one'):
-            setup_multiworld(SecretAgentClankWorld, options={'goal': 'pick_and_mix'})
-        for name, operative in (('qwark_opera', 'Qwark'),
-                                ('all_gadgetbots', 'Gadgetbots'), ('ratchet_prison_escape', 'Ratchet')):
+        with self.assertRaisesRegex(OptionError, "at least one"):
+            setup_multiworld(SecretAgentClankWorld, options={"goal": "pick_and_mix"})
+        for name, operative in (("qwark_opera", "Qwark"),
+                                ("all_gadgetbots", "Gadgetbots"), ("ratchet_prison_escape", "Ratchet")):
             with self.subTest(goal=name), self.assertRaises(OptionError):
                 setup_multiworld(SecretAgentClankWorld, options={
-                    'goal': 'pick_and_mix', 'pick_and_mix_goals': {name}, 'operatives': {operative: 0}})
+                    "goal": "pick_and_mix", "pick_and_mix_goals": {name}, "operatives": {operative: 0}})
 
     def test_dropdown_and_tracker_restore_selected_goals(self):
         mw = setup_multiworld(SecretAgentClankWorld, options={
-            'goal': 'pick_and_mix', 'pick_and_mix_goals': {'qwark_opera'}, 'operatives': {'Qwark': 1}})
+            "goal": "pick_and_mix", "pick_and_mix_goals": {"qwark_opera"}, "operatives": {"Qwark": 1}})
         world = mw.worlds[1]
         slot = world.fill_slot_data()
         mw.re_gen_passthrough = {world.game: slot}
@@ -78,11 +78,11 @@ class PickAndMixTests(unittest.TestCase):
         world.options.pick_and_mix_goals.value = set()
         setup_options_from_slot_data(world)
         self.assertEqual(world.options.goal.value, GoalOptions.PICK_AND_MIX)
-        self.assertEqual(world.options.pick_and_mix_goals.value, {'qwark_opera'})
+        self.assertEqual(world.options.pick_and_mix_goals.value, {"qwark_opera"})
         mw = setup_multiworld(SecretAgentClankWorld, options={
-            'goal': 'defeat_klunk', 'pick_and_mix_goals': {'alien_codes'}})
-        self.assertEqual([loc.name for loc in mw.get_locations(1) if loc.name.startswith('Victory:')],
-                         ['Victory: Defeat Klunk'])
+            "goal": "defeat_klunk", "pick_and_mix_goals": {"alien_codes"}})
+        self.assertEqual([loc.name for loc in mw.get_locations(1) if loc.name.startswith("Victory:")],
+                         ["Victory: Defeat Klunk"])
 
     def test_client_requires_every_selected_goal_and_sends_once(self):
         core = Core(Memory(), permanent_build=TEST_BUILD)
@@ -101,7 +101,7 @@ class PickAndMixTests(unittest.TestCase):
         core.pick_and_mix_goals = tuple(Goal.from_any(name).value for name in PickAndMixGoals.valid_keys)
         core.on_goal = Mock()
         core.missions._reported.update(MISSION_COMPLETE_NAME.values())
-        core.ratchet_challenges.completed = dict.fromkeys(core.ratchet_challenges.names, True)
+        core.ratchet_challenges.completed = dict.fromkeys(core.ratchet_challenges.prison_names, True)
         core.keycards.chalice_collected = True
         core.alien_codes = SimpleNamespace(all_found=False)
         core._check_goal()
@@ -119,11 +119,11 @@ class PickAndMixTests(unittest.TestCase):
 
     def test_generation_requires_both_goal_rules(self):
         mw = setup_multiworld(SecretAgentClankWorld, options={
-            'goal': 'pick_and_mix', 'pick_and_mix_goals': {'defeat_klunk', 'alien_codes'}})
+            "goal": "pick_and_mix", "pick_and_mix_goals": {"defeat_klunk", "alien_codes"}})
         state = mw.get_all_state(False)
         self.assertTrue(mw.completion_condition[1](state))
         treehouse = mw.get_location(ALL_ALIEN_CODES_EVENT, 1)
         state.remove(mw.worlds[1].create_item(SACClankGadgets.THERM_OPTIC_SHADES))
         self.assertFalse(treehouse.can_reach(state))
         state.remove(treehouse.item)
-        self.assertFalse(mw.get_location('Victory: Pick and Mix', 1).can_reach(state))
+        self.assertFalse(mw.get_location("Victory: Pick and Mix", 1).can_reach(state))

@@ -9,8 +9,8 @@ from ..constants import (
     SACClankGadgets,
     SACPickups,
 )
-from ..core.address_maps import CURRENT_CASE_ADDRESS, FORCE_CASE_ADDRESS
 from ..core import Core, RuntimeSymbols, VendorState
+from ..core.address_maps import CURRENT_CASE_ADDRESS, FORCE_CASE_ADDRESS
 from ..core.inventories import CaseInventory, WeaponInventory
 from ..core.patches import LoaderStateReader
 from ..items import ALL_ITEMS, CASE_GADGET_ITEM_TABLE, EQUIPMENT_ITEM_TABLE
@@ -198,7 +198,7 @@ class RuntimeTests(unittest.TestCase):
         case = CaseInventory(memory)
         case._prev_case_id = 1
         def scan():
-            case.symbols.values['GADGET_g_GadgetList'] = 0x100000
+            case.symbols.values["GADGET_g_GadgetList"] = 0x100000
             memory.write_int32(LoaderStateReader.STATE, 4)
         case.symbols.refresh = scan
         case._valid_weapon_table = Mock(return_value=True)

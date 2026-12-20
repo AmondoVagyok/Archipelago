@@ -18,6 +18,8 @@ _BASE = HasAll(*_BASE_ITEMS) & HasAny(SACClankWeapons.FLAMETHROWERPEN, SACClankG
 _BASE_SHADES = _BASE & Has(SACClankGadgets.THERM_OPTIC_SHADES)
 
 REGION = CaseRegion(SACCases.UNDERWATER_BUNKER, (
+    SACLocation("Hydrano (Clank) - Underwater Bunker: Solve an Omni-Key Puzzle",
+                SACLocationType.OMNI_KEY, _BASE),
     SACLocation(SACTitaniumBoltLocations.UNDERWATER_BUNKER_1, SACLocationType.TITANIUM_BOLT, _BASE, flag_bit=0),
     SACLocation(SACMissionLocations.UNDERWATER_BUNKER_COMPLETE, SACLocationType.CASE_COMPLETE, _BASE),
     SACLocation(SACMissionLocations.UNDERWATER_BUNKER_CLANK_UNDER_GLASS, SACLocationType.MISSION, _BASE),

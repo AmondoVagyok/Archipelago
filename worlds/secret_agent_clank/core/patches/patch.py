@@ -26,4 +26,4 @@ class PatchSet(Patch):
 
     def read(self):
         current = read_blocks(self.pine, [(patch.address, len(patch.replacement)) for patch in self.patches])
-        return {patch.address: data for patch, data in zip(self.patches, current)}
+        return {patch.address: data for patch, data in zip(self.patches, current, strict=True)}

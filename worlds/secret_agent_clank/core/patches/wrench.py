@@ -1,8 +1,8 @@
 import struct
 
 from ...constants import PROGRESSIVE_WRENCH, WRENCH_MOD_ITEMS, NativeFunctions, SACRatchetWrenchWeapons
-from ..symbols import require
 from ..batch_io import read_blocks
+from ..symbols import require
 from .asm import Patch, jump, packed
 from .patch import PatchSet
 
@@ -54,10 +54,14 @@ class WrenchProgression(PatchSet):
         if module not in RATCHET_MODULES:
             return []
         addresses = [require(symbols, name) for name, *_ in INPUT_HANDLERS]
-        blocks = read_blocks(self.pine, [(address, size) for address, (_, size, *_) in zip(addresses, INPUT_HANDLERS)])
+        blocks = read_blocks(
+            self.pine, [(address, size) for address, (_, size, *_) in zip(addresses, INPUT_HANDLERS, strict=True)]
+        )
         self.power_address = require(symbols, "g_wrench_wrenchPower")
         self.ownership_address = arena.allocate(bytes(4))
-        for target, original, (name, size, prologue, mask, expected) in zip(addresses, blocks, INPUT_HANDLERS):
+        for target, original, (name, size, prologue, mask, expected) in zip(
+            addresses, blocks, INPUT_HANDLERS, strict=True
+        ):
             code = list(struct.unpack("<" + "I" * (size // 4), original))
             if code[0] != prologue:
                 raise RuntimeError(f"Unrecognized Ratchet wrench gate: {name}")
@@ -67,8 +71,7 @@ class WrenchProgression(PatchSet):
             for index, instruction in enumerate(code):
                 pc = target + index * 4
                 opcode = instruction >> 26
-                if opcode in (1, 4, 5, 6, 7, 20, 21, 22, 23) or (
-                        opcode == 17 and (instruction >> 21) & 31 == 8):
+                if opcode in (1, 4, 5, 6, 7, 20, 21, 22, 23) or (opcode == 17 and (instruction >> 21) & 31 == 8):
                     delta = instruction & 65535
                     destination = pc + 4 + (delta - 65536 if delta & 32768 else delta) * 4
                     if not target <= destination < target + size:
@@ -85,10 +88,20 @@ class WrenchProgression(PatchSet):
                 raise RuntimeError("Wrench clone allocation changed")
             tail = arena.allocate(original[:8] + packed([jump(target + 8), 0]))
             flag = self.ownership_address
-            dispatcher = arena.allocate(packed([
-                0x3C020000 | ((flag + 0x8000) >> 16),
-                0x8C420000 | (flag & 65535),
-                0x10400003, 0, jump(tail), 0, jump(clone), 0]))
+            dispatcher = arena.allocate(
+                packed(
+                    [
+                        0x3C020000 | ((flag + 0x8000) >> 16),
+                        0x8C420000 | (flag & 65535),
+                        0x10400003,
+                        0,
+                        jump(tail),
+                        0,
+                        jump(clone),
+                        0,
+                    ]
+                )
+            )
             self.patches.append(Patch(target, original[:8], packed([jump(dispatcher), 0])))
         return self.patches
 

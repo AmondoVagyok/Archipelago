@@ -8,7 +8,6 @@ LO16) and becomes a fixup. The result is then checked at more addresses.
 from .module_compiler import Fixup, ModuleEdit, compile_module
 from .snr2 import InvalidModule, SNR2Module, word
 
-
 REFERENCE_BASE = 0x400000
 CHECK_BASES = (0x328B00, 0x508010, 0x617FF0, 0x708000, 0x80FFF0, 0x900010)
 
@@ -63,15 +62,20 @@ def compile_native_plan(data: bytes, imports: dict[str, int], builder, *, arena_
     shifted = plan(REFERENCE_BASE + 0x100000)
     low_shifted = plan(REFERENCE_BASE + 0x8010)
     fixups = [[] for _ in reference]
-    for index, ((offset, replacement), (_, next_data), (_, low_data)) in enumerate(zip(reference, shifted, low_shifted)):
+    for index, ((offset, replacement), (_, next_data), (_, low_data)) in enumerate(
+        zip(reference, shifted, low_shifted, strict=True)
+    ):
         for position in range(0, len(replacement), 4):
             first, second, third = (word(block, position) for block in (replacement, next_data, low_data))
             if first == second == third:
                 continue
             if second - first == 0x100000 and 0 <= first - REFERENCE_BASE < len(data):
                 kind, relative = 2, first - REFERENCE_BASE
-            elif (first >> 26 in (2, 3) and second >> 26 == first >> 26
-                  and (second & 0x3FFFFFF) - (first & 0x3FFFFFF) == 0x40000):
+            elif (
+                first >> 26 in (2, 3)
+                and second >> 26 == first >> 26
+                and (second & 0x3FFFFFF) - (first & 0x3FFFFFF) == 0x40000
+            ):
                 kind, relative = 4, ((first & 0x3FFFFFF) << 2) - REFERENCE_BASE
                 if not 0 <= relative < len(data):
                     raise InvalidModule("Jump target outside module")
@@ -86,9 +90,12 @@ def compile_native_plan(data: bytes, imports: dict[str, int], builder, *, arena_
                     lower = word(replacement, following)
                     lower_shifted = word(low_data, following)
                     opcode = lower >> 26
-                    if (opcode in (9, 13) and (lower >> 21) & 31 == (first >> 16) & 31
-                            and lower >> 16 == lower_shifted >> 16
-                            and (lower_shifted - lower) & 65535 == 0x8010):
+                    if (
+                        opcode in (9, 13)
+                        and (lower >> 21) & 31 == (first >> 16) & 31
+                        and lower >> 16 == lower_shifted >> 16
+                        and (lower_shifted - lower) & 65535 == 0x8010
+                    ):
                         immediate = lower & 65535
                         if opcode == 9 and immediate & 0x8000:
                             immediate -= 65536
@@ -116,14 +123,16 @@ def compile_native_plan(data: bytes, imports: dict[str, int], builder, *, arena_
             else:
                 raise InvalidModule(f"Unsupported address-dependent operand at {offset + position:#x}")
             fixups[index].append(Fixup(position, kind, anchor.name, relative - anchor.value))
-    edits = tuple(ModuleEdit(offset, data[offset:offset + len(replacement)], replacement, tuple(fixups[index]))
-                  for index, (offset, replacement) in enumerate(reference))
+    edits = tuple(
+        ModuleEdit(offset, data[offset : offset + len(replacement)], replacement, tuple(fixups[index]))
+        for index, (offset, replacement) in enumerate(reference)
+    )
     compiled = compile_module(data, edits, arena_start=arena_start)
     rebuilt = SNR2Module(compiled)
     for base in (*tuple(plans), *CHECK_BASES):
         expected = plan(base)
         loaded, _ = rebuilt.relocate(base, imports)
         for offset, replacement in expected:
-            if loaded[offset:offset + len(replacement)] != replacement:
+            if loaded[offset : offset + len(replacement)] != replacement:
                 raise InvalidModule(f"Compiled plan differs at {offset:#x}, load base {base:#x}")
     return compiled

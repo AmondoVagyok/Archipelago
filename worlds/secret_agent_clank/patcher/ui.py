@@ -1,5 +1,5 @@
-from pathlib import Path
 import threading
+from pathlib import Path
 
 import kvui  # noqa: F401 (sets up Archipelago's Kivy config; must come before other Kivy imports)
 from kivy.app import App
@@ -77,3 +77,4 @@ class PatcherUI(App):
         self.message.text = f"{escape_markup(message)}..."
         self.bar.value = fraction
         self.percent.text = f"{fraction:.0%}"
+        return None

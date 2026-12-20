@@ -3,11 +3,11 @@ import unittest
 
 from ..constants import PROGRESSIVE_TO_INTERNAL, WEAPON_ORDER, NativeFunctions, ProgressiveWeaponsOptions
 from ..core.patches import Progression
+from ..core.patches.asm import packed
 from ..core.patches.module_arena import ModuleArena
 from .mips_cpu import CPU
 from .test_native_capture_plans import CaptureMemory
 from .test_runtime import Memory
-from ..core.patches.asm import packed
 
 
 class ProgressionTests(unittest.TestCase):

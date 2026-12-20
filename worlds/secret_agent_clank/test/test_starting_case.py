@@ -1,6 +1,7 @@
 import unittest
 
 from test.general import gen_steps, setup_multiworld
+
 from worlds.AutoWorld import call_all
 
 from ..constants import (

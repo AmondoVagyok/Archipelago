@@ -2,14 +2,13 @@
 else in the frontend archive is left as it was.
 """
 import copy
-from collections import Counter
 import hashlib
 import io
-from importlib.resources import files
 import zipfile
+from collections import Counter
+from importlib.resources import files
 
 import Utils
-
 
 MEMBER = "GUI/CommonFrontEnd.san.cooked"
 WIDTH, HEIGHT = 512, 256
@@ -50,7 +49,7 @@ def patch_multiworldgg(data, root):
     remap = bytearray(range(256))
     for index in reserved:
         remap[index] = min(kept, key=lambda candidate: sum(
-            (a - b) ** 2 for a, b in zip(palette[index], palette[candidate])))
+            (a - b) ** 2 for a, b in zip(palette[index], palette[candidate], strict=True)))
     result = bytearray(data)
     result[PIXELS:PALETTE] = data[PIXELS:PALETTE].translate(bytes(remap))
     for colour, index in enumerate(reserved, 1):
@@ -68,7 +67,7 @@ def patch_background(data: bytes, branding="archipelago") -> bytes:
         raise ValueError(f"Unknown menu branding: {branding}")
     if hashlib.sha256(data).hexdigest() != SOURCE_SHA256:
         raise ValueError("Unexpected USA frontend background; refusing to patch")
-    root = files(__package__.split('.patcher')[0]).joinpath("icon")
+    root = files(__package__.split(".patcher")[0]).joinpath("icon")
     if branding == "multiworldgg":
         return patch_multiworldgg(data, root)
     mask = root.joinpath("archipelago-wordmark.indices").read_bytes()

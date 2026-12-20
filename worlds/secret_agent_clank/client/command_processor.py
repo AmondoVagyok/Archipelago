@@ -25,10 +25,13 @@ class SACCommandProcessor(ClientCommandProcessor):
         return True
 
     def _cmd_reconnect(self) -> bool:
-        """Reconnect to PCSX2 and re-apply received Archipelago items."""
-        async_start(self.ctx.reconnect_pine())
+        """Try connecting to PCSX2 again after the client gave up."""
+        if self.ctx.is_connected_to_game:
+            logger.info("[SAC] Already connected to the game.")
+            return False
+        logger.info("[SAC] Reconnecting to the game...")
+        self.ctx.request_game_reconnect()
         return True
-
     async def _worker_command(self, command, payload=None):
         try:
             result = await self.ctx._worker.request(command, payload)

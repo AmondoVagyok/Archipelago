@@ -1,12 +1,12 @@
 """Uses a tiny hand-made disc image instead of the game."""
 import io
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from ..patcher.iso import ISOImage, write_patched_iso
-from ..patcher.filenames import EXECUTABLE, LEVEL_FILES, MODULE_FILES
 from ..constants.native_modules import CASE_MODULES
+from ..patcher.filenames import EXECUTABLE, LEVEL_FILES, MODULE_FILES
+from ..patcher.iso import ISOImage, write_patched_iso
 
 
 def both(value, size):

@@ -25,6 +25,8 @@ _VENDOR = VendorCaseRule(SACCases.GALACTIC_BOLT_RESERVE)
 _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.GALACTIC_BOLT_RESERVE, (
+    SACLocation("Fort Sprocket (Clank) - Galactic Bolt Reserve: Solve an Omni-Key Puzzle",
+                SACLocationType.OMNI_KEY, _OMNIKEY),
     SACLocation(SACTitaniumBoltLocations.GALACTIC_BOLT_RESERVE_1, SACLocationType.TITANIUM_BOLT, _BASE, flag_bit=0),
     SACLocation(SACTitaniumBoltLocations.GALACTIC_BOLT_RESERVE_2, SACLocationType.TITANIUM_BOLT, _OMNIKEY, flag_bit=1),
     SACLocation(SACTitaniumBoltLocations.GALACTIC_BOLT_RESERVE_3, SACLocationType.TITANIUM_BOLT, _HOLOMONICLE,

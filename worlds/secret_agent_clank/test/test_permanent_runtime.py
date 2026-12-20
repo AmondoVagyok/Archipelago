@@ -1,16 +1,16 @@
 import json
 import os
-from pathlib import Path
 import struct
 import unittest
+from pathlib import Path
 
 from ..core import Core
+from ..core.patches.frontend_build import FRONTEND_NULL_IMPORTS
 from ..core.patches.identity import WrongPatchedGame
 from ..core.patches.iso_startup_barrier import ISOStartupBarrier
 from ..core.patches.snr2 import SNR2Module, resident_exports
-from ..patcher.iso import ISOImage
-from ..core.patches.frontend_build import FRONTEND_NULL_IMPORTS
 from ..patcher.filenames import EXECUTABLE
+from ..patcher.iso import ISOImage
 from .test_runtime import Memory
 
 
@@ -34,7 +34,10 @@ class TestPermanentRuntime(unittest.TestCase):
                 module_imports = {**imports, **dict.fromkeys(FRONTEND_NULL_IMPORTS, 0)} if module == 0 else imports
                 loaded, _ = SNR2Module(compiled).relocate(base, module_imports)
                 memory.write_bytes(base, loaded)
-                memory.write_bytes(ISOStartupBarrier.SIGNATURE_START, ISOStartupBarrier.CODE)
+                barrier = ISOStartupBarrier(memory, build["loader_routine"])
+                memory.write_bytes(barrier.SIGNATURE_START, barrier.code)
+                memory.write_bytes(barrier.routine, barrier.routine_code)
+                barrier.attach()
                 for address, value in ((ISOStartupBarrier.STATE, 4), (ISOStartupBarrier.STATUS, 1),
                                        (ISOStartupBarrier.TARGET, module), (ISOStartupBarrier.HANDLE, base),
                                        (ISOStartupBarrier.REQUEST, module), (0x206328, module)):
@@ -46,7 +49,7 @@ class TestPermanentRuntime(unittest.TestCase):
                 self.assertEqual(bytes(memory.data), before)
                 self.assertFalse(runtime.service(set(), {}))
                 self.assertEqual(memory.read_int32(ISOStartupBarrier.REQUEST), 0xFFFFFFFF)
-                self.assertEqual(memory.read_bytes(ISOStartupBarrier.SIGNATURE_START, 44), ISOStartupBarrier.CODE)
+                self.assertEqual(memory.read_bytes(barrier.SIGNATURE_START, len(barrier.code)), barrier.code)
                 allowed = [(ISOStartupBarrier.REQUEST, 4)]
                 if module == 0:
                     allowed.append((runtime.frontend_config, 12))
@@ -62,17 +65,17 @@ class TestPermanentRuntime(unittest.TestCase):
                         allowed.append((core.stealth.binding[1], 4))
                     if runtime.vendor_catalog is not None:
                         allowed += [(address, 1) for address, _, _ in runtime.vendor_catalog.case_descriptors]
-                mask = bytearray(len(memory.data))
+                expected = bytearray(before)
                 for address, size in allowed:
                     if address is not None:
-                        mask[address:address + size] = bytes([1]) * size
-                for index, (old, new) in enumerate(zip(before, memory.data)):
-                    if old != new and not mask[index]:
-                        self.fail(f"Unexpected native write at {index:#x}")
+                        expected[address:address + size] = memory.data[address:address + size]
+                if memory.data != expected:
+                    index = next(i for i, (old, new) in enumerate(zip(expected, memory.data)) if old != new)
+                    self.fail(f"Unexpected native write at {index:#x}")
                 # An incompatible savestate must be rejected before table writes.
                 memory.data[base + record["identity_offset"]] ^= 1
                 before = bytes(memory.data)
                 with self.assertRaises(WrongPatchedGame):
                     runtime.service(set(), {})
-                runtime.close()
+                runtime.close(disarm=False)
                 self.assertEqual(bytes(memory.data), before)

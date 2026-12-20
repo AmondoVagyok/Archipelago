@@ -1,6 +1,6 @@
 import unittest
 
-from ..core.patches.asm import jump, packed, Patch
+from ..core.patches.asm import Patch, jump, packed
 from ..core.patches.module_arena import ModuleArena, reserve_arena
 from ..core.patches.module_compiler import ModuleEdit, compile_module
 from ..core.patches.plan_compiler import compile_native_plan

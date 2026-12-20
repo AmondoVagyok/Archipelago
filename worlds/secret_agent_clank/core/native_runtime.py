@@ -1,19 +1,20 @@
 import logging
 
-from .address_maps import CURRENT_CASE_ADDRESS, FORCE_CASE_ADDRESS
-from .main_menu import is_main_menu
 from ..constants import (
-    CASES_BY_OPERATIVE,
     CASE_MODULES,
+    CASES_BY_OPERATIVE,
+    VENDOR_REQUIREMENT_ITEMS,
     SACOperatives,
 )
+from .address_maps import CURRENT_CASE_ADDRESS, FORCE_CASE_ADDRESS
+from .main_menu import is_main_menu
 from .patches import (
     ConnectionWarning,
     StartingCase,
 )
 
-
-CLANK_MODULES = frozenset(CASE_MODULES[case.name] for case in CASES_BY_OPERATIVE[SACOperatives.CLANK])
+# Every level with a shop. Each lists the shared stock of all owned cases.
+VENDOR_MODULES = frozenset(CASE_MODULES[name] for name in VENDOR_REQUIREMENT_ITEMS)
 NON_VENDOR_CASES = frozenset(case.name for operative in
                             (SACOperatives.QWARK, SACOperatives.GADGETBOTS)
                             for case in CASES_BY_OPERATIVE[operative])
@@ -35,8 +36,7 @@ class NativeRuntime:
         self.progression = None
         self.weapon_mods = None
         self.skins = None
-        self.vendor_modules = set(CLANK_MODULES) | {
-            CASE_MODULES[case.name] for case in CASES_BY_OPERATIVE[SACOperatives.RATCHET]}
+        self.vendor_modules = set(VENDOR_MODULES)
         self.vendor_locations = None
         self.vendor_catalog = None
         self.presentation = None

@@ -1,6 +1,8 @@
 import struct
 from typing import NamedTuple
 
+from ..constants import WEAPON_ORDER
+from ..pypine import Pine
 from .address_maps import VENDOR_ITEM_MAX_COUNT, VENDOR_ITEM_STRIDE
 from .address_maps.ps2 import (
     _ITEM_OFFSET_ACTIVE,
@@ -9,8 +11,6 @@ from .address_maps.ps2 import (
     _ITEM_OFFSET_NODE_TYPE,
     _ITEM_OFFSET_WEAPON_ID,
 )
-from ..constants import WEAPON_ORDER
-from ..pypine import Pine
 
 
 class VendorItem(NamedTuple):

@@ -1,8 +1,8 @@
 import unittest
 
 from ..constants import (
-    CASES_BY_PLANET,
     CASE_NAME_TO_INFOBOT,
+    CASES_BY_PLANET,
     PLANET_NAMES,
     PROGRESSIVE_PLANET_ITEM_NAME,
     SACCases,

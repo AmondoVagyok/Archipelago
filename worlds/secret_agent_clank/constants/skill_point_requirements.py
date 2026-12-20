@@ -1,7 +1,6 @@
 from .operatives import SACOperatives
 from .option_choices import SkillPointsOptions
-from .skillpoints import SACSkillPointLocations as SP, SKILL_POINT_FLAGS
-
+from .skillpoints import SKILL_POINT_FLAGS, SACSkillPointLocations as SP  # noqa: N814 - short alias for a long table
 
 EASY_SKILL_POINTS = frozenset({
     SP.GONDOLA_ASCENT_STEEL_RAIN,

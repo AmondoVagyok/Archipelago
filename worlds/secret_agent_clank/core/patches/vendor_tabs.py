@@ -63,22 +63,9 @@ class VendorTabs:
                 target = index + 1 + offset
                 delta = (address(target) - address(index) - 4) // 4
                 if not -32768 <= delta < 32768:
-                    raise RuntimeError('Initial vendor tab branch exceeds MIPS range')
+                    raise RuntimeError("Initial vendor tab branch exceeds MIPS range")
                 instructions[index] = word & 0xFFFF0000 | delta & 65535
-        return packed(instructions[:11] + [jump(second), 0]), packed(instructions[11:])
-
-    @staticmethod
-    def controller_address(pine, symbols):
-        address = require(symbols, "CONTROLLER_GetButtonsDown__FUi")
-        upper, ret, lower, nop = words(pine.read_bytes(address, 16))
-        if (upper & 0xFFFF0000 != m.lui(m.V1, 0) or ret != m.jr(m.RA)
-                or lower & 0xFFFF0000 != m.lw(m.V0, 0, m.V1) or nop):
-            raise RuntimeError("Controller button-state getter changed")
-        low = lower & 65535
-        result = ((upper & 65535) << 16) + (low - 65536 if low & 32768 else low)
-        if result % 4 or not 0x100000 <= result < 0x2000000 - 8:
-            raise RuntimeError("Controller button-state address is invalid")
-        return result
+        return packed([*instructions[:11], jump(second), 0]), packed(instructions[11:])
 
     @staticmethod
     def input_routine(mode, pressed, original, builder, dirty):
@@ -125,13 +112,13 @@ class VendorTabs:
         def relocated(offset):
             if offset == 0x284:
                 return destinations[1] + 0x284 - 0x178
-            for (start, end), destination in zip(pieces, destinations):
+            for (start, end), destination in zip(pieces, destinations, strict=True):
                 if start <= offset < end:
                     return destination + offset - start
             raise RuntimeError("Ammo branch leaves the verified builder")
 
         result = []
-        for (start, end), destination in zip(pieces, destinations):
+        for (start, end), destination in zip(pieces, destinations, strict=True):
             code = words(original[start:end])
             for index, word in enumerate(code):
                 op = word >> 26
@@ -149,7 +136,6 @@ class VendorTabs:
 
     def prepare(self, pine, symbols, hooks, builder, original, catalog, descriptors=0, count=0):
         patches, ranges = [], []
-        self.buttons_address = self.controller_address(pine, symbols)
         for offset, name in ((0x8C, "GADGET_IsGadgetOfChar__F8PLR_TYPE7eGADGET"),
                              (0x9C, "GADGET_PlayerHasGadget__FUi"),
                              (0xAC, "GADGET_PlayerHasButItIsHidden__FUi"),
@@ -162,26 +148,30 @@ class VendorTabs:
         if original[0x1B0:0x1B4] != original[0x1F8:0x1FC]:
             raise RuntimeError("Native vendor ammo conversion changed")
         addresses = [require(symbols, name) for name, _, _ in self.STORAGE]
-        natives = read_blocks(pine, [(address, size) for address, (_, size, _) in zip(addresses, self.STORAGE)])
-        for address, native, (name, size, digest), calls in zip(addresses, natives, self.STORAGE, self.STORAGE_CALLS):
+        natives = read_blocks(pine, [(address, size)
+                                     for address, (_, size, _) in zip(addresses, self.STORAGE, strict=True)])
+        for address, native, (name, size, digest), calls in zip(
+            addresses, natives, self.STORAGE, self.STORAGE_CALLS, strict=True
+        ):
             normalized = packed([0x0C000000 if w >> 26 == 3 else w for w in words(native)])
             if hashlib.sha256(normalized).hexdigest() != digest:
                 raise RuntimeError(f"Vendor tab storage changed: {name}")
-            if any(words(native[offset:offset + 4]) != [jump(require(symbols, target), True)]
-                   for offset, target in calls):
+            if any(
+                words(native[offset : offset + 4]) != [jump(require(symbols, target), True)] for offset, target in calls
+            ):
                 raise RuntimeError(f"Vendor tab storage calls changed: {name}")
-            if any(address < p.address + len(p.replacement) and p.address < address + size
-                   for p in hooks.patches):
+            if any(address < p.address + len(p.replacement) and p.address < address + size for p in hooks.patches):
                 raise RuntimeError("Vendor tab storage is occupied")
             patches.append(Patch(address, native[:8], packed([m.jr(m.RA), 0])))
             ranges.append((address + 8, address + size))
 
-        known = list(zip(addresses, natives))
+        known = list(zip(addresses, natives, strict=True))
 
         def reserve(address, code):
-            start, data = next((start, data) for start, data in known
-                               if start <= address and address + len(code) <= start + len(data))
-            patches.append(Patch(address, data[address - start:address - start + len(code)], code))
+            start, data = next(
+                (start, data) for start, data in known if start <= address and address + len(code) <= start + len(data)
+            )
+            patches.append(Patch(address, data[address - start : address - start + len(code)], code))
             return address
 
         def allocate(code):
@@ -191,20 +181,35 @@ class VendorTabs:
             return reserve(address, code)
 
         ammo = (ranges[0][0], ranges[1][0])
-        for address, code in zip(ammo, self.relocate_ammo(original, ammo, builder + 0x738)):
+        for address, code in zip(ammo, self.relocate_ammo(original, ammo, builder + 0x738), strict=True):
             reserve(address, code)
         self.mode_address = allocate(bytes(4))
         mode = self.mode_address
-        dispatch = allocate(packed([*m.li32(m.T0, mode), m.lbu(m.T0, 0, m.T0),
-                                   m.beq(m.T0, m.ZERO, 3), 0, jump(ammo[0]), 0,
-                                   jump(catalog), 0]))
-        browse, init, pressed, analog = require(symbols, "SCRNVENDOR_UpdateBrowseState__Fv",
-            "SCRNVENDOR_Init__Fv", "CONTROLLER_GetButtonsPressed__FUi",
-            "CONTROLLER_GetButtonsPressedWithAnalog__FUi")
+        dispatch = allocate(
+            packed(
+                [
+                    *m.li32(m.T0, mode),
+                    m.lbu(m.T0, 0, m.T0),
+                    m.beq(m.T0, m.ZERO, 3),
+                    0,
+                    jump(ammo[0]),
+                    0,
+                    jump(catalog),
+                    0,
+                ]
+            )
+        )
+        browse, init, pressed, analog = require(
+            symbols,
+            "SCRNVENDOR_UpdateBrowseState__Fv",
+            "SCRNVENDOR_Init__Fv",
+            "CONTROLLER_GetButtonsPressed__FUi",
+            "CONTROLLER_GetButtonsPressedWithAnalog__FUi",
+        )
         browse_call, init_call, upper, lower = read_blocks(
-            pine, [(browse + 0x18, 8), (init + 0x5C, 8), (init + 0x2C, 4), (init + 0x38, 4)])
-        if (browse_call != packed([jump(analog, True), 0x240416C4])
-                or init_call != packed([jump(builder, True), 0])):
+            pine, [(browse + 0x18, 8), (init + 0x5C, 8), (init + 0x2C, 4), (init + 0x38, 4)]
+        )
+        if browse_call != packed([jump(analog, True), 0x240416C4]) or init_call != packed([jump(builder, True), 0]):
             raise RuntimeError("Vendor tab input/init call changed")
         known += [(browse + 0x18, browse_call), (init + 0x5C, init_call)]
         upper, lower = words(upper + lower)

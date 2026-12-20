@@ -3,7 +3,6 @@ import logging
 from argparse import Namespace
 
 import colorama
-
 from CommonClient import get_base_parser, gui_enabled, handle_url_arg, server_loop
 from Utils import init_logging
 
@@ -60,7 +59,9 @@ async def main(args: Namespace) -> None:
     graceful = await ctx._worker.close()
     await asyncio.gather(watcher, return_exceptions=True)
     if not graceful:
-        logging.getLogger("CommonClient").warning("[SAC] Worker required forced shutdown. Restart the game if loading is held.")
+        logging.getLogger("CommonClient").warning(
+            "[SAC] Worker required forced shutdown. Restart the game if loading is held."
+        )
     await ctx.shutdown()
 
 

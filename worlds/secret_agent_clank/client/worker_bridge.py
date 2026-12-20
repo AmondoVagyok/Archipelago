@@ -17,10 +17,10 @@ class GameWorker:
         self.closed = False
 
     def _start(self):
-        context = multiprocessing.get_context('spawn')
+        context = multiprocessing.get_context("spawn")
         self.connection, child = context.Pipe()
         self.process = context.Process(target=worker_main, args=(child, self.runtime_factory),
-                                       name='SAC game worker', daemon=True)
+                                       name="SAC game worker", daemon=True)
         try:
             self.process.start()
         except Exception:
@@ -38,14 +38,14 @@ class GameWorker:
         while True:
             if not self.connection.poll(0.1):
                 if not self.process.is_alive():
-                    raise ConnectionError('SAC game worker exited')
+                    raise ConnectionError("SAC game worker exited")
                 if time.monotonic() >= deadline:
-                    raise TimeoutError('SAC game worker stopped responding')
+                    raise TimeoutError("SAC game worker stopped responding")
                 continue
             message = self.connection.recv()
-            if message[0] == 'event':
+            if message[0] == "event":
                 loop.call_soon_threadsafe(self.on_event, *message[1:])
-            elif message[0] == 'result':
+            elif message[0] == "result":
                 return message[1]
             else:
                 raise RuntimeError(message[1])
@@ -53,7 +53,7 @@ class GameWorker:
     async def request(self, command, payload=None):
         async with self.lock:
             if self.closed or self.broken:
-                raise ConnectionError('Game worker unavailable; restart the client (and game if loading is held)')
+                raise ConnectionError("Game worker unavailable; restart the client (and game if loading is held)")
             operation = asyncio.create_task(asyncio.to_thread(
                 self._exchange, command, payload, asyncio.get_running_loop()))
             try:
@@ -86,12 +86,12 @@ class GameWorker:
 
     async def close(self):
         if self.closed:
-            return
+            return None
         graceful = self.process is None and not self.lock.locked()
         pending = None
         try:
             if not graceful and not self.broken:
-                pending = asyncio.create_task(self.request('shutdown'))
+                pending = asyncio.create_task(self.request("shutdown"))
                 done, _ = await asyncio.wait({pending}, timeout=10)
                 if done:
                     try:

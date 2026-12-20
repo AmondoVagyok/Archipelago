@@ -72,9 +72,12 @@ class TrapLinkTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(TRAP_LINK_RECEIVE[TRAP_LINK_SEND[trap]], trap)
 
     def test_unique_traps_keep_their_own_names(self):
-        for trap in (SACTraps.BIG_HEADED, SACTraps.BOLT_CONFUSION):
-            with self.subTest(trap):
-                self.assertEqual(TRAP_LINK_SEND[trap], trap)
+        self.assertEqual(TRAP_LINK_SEND[SACTraps.BIG_HEADED], SACTraps.BIG_HEADED)
+
+    def test_bolt_confusion_links_as_reverse_controls(self):
+        self.assertEqual(TRAP_LINK_SEND[SACTraps.BOLT_CONFUSION], "Confusion Trap")
+        for name in ("Confusion Trap", "Reverse Controls Trap", SACTraps.BOLT_CONFUSION):
+            self.assertEqual(TRAP_LINK_RECEIVE[name], SACTraps.BOLT_CONFUSION)
 
     def test_received_traps_go_out_under_the_shared_name(self):
         ctx = Context()

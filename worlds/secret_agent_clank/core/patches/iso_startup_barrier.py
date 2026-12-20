@@ -128,8 +128,8 @@ def find_routine_space(data: bytes) -> int:
         end = start + filesz
         inside = [(max(a, start), min(b, end)) for a, b in sections if a < end and b > start]
         # A gap runs from the end of one section to the next section (or the segment end).
-        for (_, gap_start), next_start in zip(inside, [a for a, _ in inside[1:]] + [end]):
-            gap_start = (gap_start + 7) & ~7
+        for (_, section_end), next_start in zip(inside, [*(a for a, _ in inside[1:]), end], strict=True):
+            gap_start = (section_end + 7) & ~7
             if next_start - gap_start >= ROUTINE_SIZE:
                 file_start = offset + gap_start - start
                 if not any(data[file_start:file_start + ROUTINE_SIZE]):

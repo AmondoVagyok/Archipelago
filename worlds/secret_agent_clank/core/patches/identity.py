@@ -1,10 +1,9 @@
 """PCSX2 reports the boot ELF's CRC (an XOR of its 32-bit words), not a checksum
 of the ISO, so loaded code is checked as well to catch stale savestates.
 """
-from dataclasses import dataclass
 import hashlib
 import struct
-
+from dataclasses import dataclass
 
 GAME_ID = "SCUS-97623"
 STAMP_MAGIC = b"SACAPISO"

@@ -1,11 +1,12 @@
 import asyncio
 import logging
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
+
+from Utils import open_file
 
 from settings import get_settings
-from Utils import open_file, user_path
 
 from .container import SACPatch, clean_iso_path
 from .menu_branding import app_branding
@@ -14,9 +15,10 @@ logger = logging.getLogger("Client")
 
 
 def patched_iso_path(patch: SACPatch, branding: str) -> Path:
-    """Every seed of a build uses the same patched ISO, so it's named after the build (and menu logo)."""
+    """Share an ISO across patches of the same build and branding in this folder."""
     suffix = "" if branding == "archipelago" else f"-{branding}"
-    return Path(user_path(f"Secret Agent Clank AP {patch.build['build_id'][-12:]}{suffix}.iso"))
+    filename = f"Secret Agent Clank AP {patch.build['build_id'][-12:]}{suffix}.iso"
+    return Path(patch.path).absolute().with_name(filename)
 
 
 async def prepare_iso(patch_file: str, gui: bool) -> tuple[SACPatch, Path]:

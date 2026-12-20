@@ -55,13 +55,6 @@ class SACTitanWeapons:
     MINELAUNCHER = "Titan Ordnance Launcher (Ratchet)"
 
 
-@dataclass(frozen=True)
-class SACQwarkWeapons:
-    """Qwark's weapons. Not randomized; listed for reference only."""
-    QWARKBLASTER      = "Blaster (Qwark)"
-    GIANTQWARKBLASTER = "Giant Blaster (Qwark)"
-
-
 RATCHET_WEAPONS: tuple[str, ...] = (
     SACRatchetWeapons.SHOCKROCKET,
     SACRatchetWeapons.PLASMAWHIP,

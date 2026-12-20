@@ -2,17 +2,15 @@ import logging
 from collections.abc import Callable
 
 from ...constants import CASE_ID_TO_CASE, SACOperatives
-from ..address_maps import CASE_ADDRESSES, CASE_IDLE_VALUE, CURRENT_CASE_ADDRESS, FORCE_CASE_ADDRESS
+from ...pypine import Pine
+from ..address_maps import CASE_IDLE_VALUE, CURRENT_CASE_ADDRESS, FORCE_CASE_ADDRESS
 from ..case_menu import CaseMenu
 from ..mission_failure import MissionFailure
-from ..player import ActivePlayer, CharacterState
 from ..patches import LoaderStateReader
+from ..player import ActivePlayer
 from ..symbols import RuntimeSymbols
 from ..vendor import VendorState
-from .inventory import ItemInventory
 from .weapons import WeaponInventory
-from ...pypine import Pine
-
 
 logger = logging.getLogger("CommonClient")
 
@@ -22,13 +20,9 @@ class CaseInventory:
     def __init__(self, pine: Pine) -> None:
         self.pine = pine
 
-        self.ratchet = CharacterState(pine)
-        self.clank   = CharacterState(pine)
-        self.qwark   = CharacterState(pine)
         self.active_player = ActivePlayer(pine)
         self.mission_failure = MissionFailure(pine)
         self.ratchet_items = WeaponInventory(pine)
-        self.clank_items   = ItemInventory(pine)
         self.vendor        = VendorState(pine)
         self.symbols = RuntimeSymbols(pine)
         self.case_menu = CaseMenu(pine)
@@ -52,13 +46,8 @@ class CaseInventory:
         case = CASE_ID_TO_CASE.get(case_id)
         self.planet_name = case.planet if case else None
 
-        addrs = CASE_ADDRESSES.get(case_id)
-        self.ratchet.set_addrs(addrs.ratchet_state if addrs else None, addrs.ratchet_health if addrs else None)
-        self.clank.set_addrs(addrs.clank_state if addrs else None, addrs.clank_health if addrs else None)
-        self.qwark.set_addrs(addrs.qwark_state if addrs else None, addrs.qwark_health if addrs else None)
         self.weapon_base = self.symbols.get("GADGET_g_GadgetList")
         self.ratchet_items.set_base(self.weapon_base)
-        self.clank_items.set_addrs(addrs.clank_gadget_addrs if addrs else None)
         self.vendor.bind_runtime(self.symbols)
         self.case_menu.bind_runtime(self.symbols)
         detect_deaths = case is not None and case.operative not in (SACOperatives.QWARK, SACOperatives.GADGETBOTS)
@@ -80,7 +69,6 @@ class CaseInventory:
             self.is_ready = False
             self.on_transition_start()
             self.ratchet_items.set_base(None)
-            self.clank_items.set_addrs(None)
             self.vendor.set_addr(None)
             self.weapon_base = None
             self.symbols.clear()
@@ -123,7 +111,7 @@ class CaseInventory:
             return False
         self._prev_dead = True
         sample = self.active_player.death_state_sample() if self.is_ready else None
-        self.on_death(sample[1] if sample is not None and sample[1] else 'failed a mission')
+        self.on_death(sample[1] if sample is not None and sample[1] else "failed a mission")
         return True
 
     def check_death(self) -> bool:

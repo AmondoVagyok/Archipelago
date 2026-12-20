@@ -4,15 +4,20 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..constants import PICKUP_LOCATIONS, VENDOR_LOCATIONS
-from ..core.patches import LocationHooks, VendorCatalog, VendorTabs, jump, packed, words
-from ..core.patches import mips as m
 from ..core import RuntimeSymbols
+from ..core.patches import LocationHooks, VendorCatalog, VendorTabs, jump, mips as m, words
 from .mips_cpu import CPU
 from .test_native_capture_plans import CaptureMemory
 
 
 def _signed16(word):
     return (word & 32767) - (word & 32768)
+
+
+def _controller_address(pine, symbols):
+    upper, _, lower, _ = words(pine.read_bytes(symbols["CONTROLLER_GetButtonsDown__FUi"], 16))
+    return ((upper & 65535) << 16) + _signed16(lower)
+
 
 class VendorTabsTests(unittest.TestCase):
     def test_initial_tab_uses_live_available_stock(self):
@@ -21,9 +26,9 @@ class VendorTabsTests(unittest.TestCase):
         for states, expected in (((2, 1, 4), 1), ((1, 1, 4), 0),
                                   ((2, 1, 3), 0), ((2, 2, 4), 1)):
             with self.subTest(states=states):
-                for i, (state, unchecked) in enumerate(zip(states, (1, 255, 3))):
+                for i, (state, unchecked) in enumerate(zip(states, (1, 255, 3), strict=True)):
                     p.write_int8(flags + i, state)
-                    p.write_bytes(descriptors + i * 8, struct.pack('<2I', flags + i, unchecked << 24))
+                    p.write_bytes(descriptors + i * 8, struct.pack("<2I", flags + i, unchecked << 24))
                 p.write_bytes(entry, VendorTabs.initial_tab_routine(mode, descriptors, 3, builder))
                 p.write_int8(mode, 1 - expected)
                 before = p.read_bytes(flags, 3)
@@ -56,17 +61,17 @@ class VendorTabsTests(unittest.TestCase):
         entry, mode, pressed, analog, builder, dirty = range(0x110000, 0x170000, 0x10000)
         p.write_bytes(entry, VendorTabs.input_routine(mode, pressed, analog, builder, dirty))
         p.write_int8(mode, 0)
-        state = {'pressed': 0, 'analog': 0}
+        state = {"pressed": 0, "analog": 0}
         rebuilds = []
 
         def physical(cpu):
             self.assertEqual(cpu.r[4], 0x16C4)
-            cpu.r[2] = state['pressed']
+            cpu.r[2] = state["pressed"]
             cpu.r[4] = 0xBAD
 
         def original(cpu):
             self.assertEqual(cpu.r[4], 0x16C4)
-            cpu.r[2] = state['analog']
+            cpu.r[2] = state["analog"]
 
         def rebuild(cpu):
             rebuilds.append(p.read_int8(mode))
@@ -94,41 +99,32 @@ class VendorTabsTests(unittest.TestCase):
         run(0x80, 0, 0x80, 0x80)
         self.assertEqual(rebuilds, [1, 0])
 
-    def test_controller_address_sign_extends_and_rejects_changed_getter(self):
-        p = self.memory()
-        address = 0x110000
-        symbols = {'CONTROLLER_GetButtonsDown__FUi': address}
-        p.write_bytes(address, packed([m.lui(m.V1, 0x68), m.jr(m.RA),
-                                      m.lw(m.V0, 0x8210, m.V1), 0]))
-        self.assertEqual(VendorTabs.controller_address(p, symbols), 0x678210)
-        p.write_int32(address + 8, m.lbu(m.V0, 0x8210, m.V1))
-        with self.assertRaisesRegex(RuntimeError, 'getter changed'):
-            VendorTabs.controller_address(p, symbols)
-
-    def capture(self, name='sac_finished.p2s.ram'):
-        path = Path(__file__).parents[1] / '.research' / name
+    def capture(self, name="sac_finished.p2s.ram"):
+        path = Path(__file__).parents[1] / ".research" / name
         if not path.exists():
-            self.skipTest('Local retail RAM capture unavailable')
+            self.skipTest("Local retail RAM capture unavailable")
         p = self.memory()
         p.data[:] = path.read_bytes()
         symbols = RuntimeSymbols.parse(p.data[:0x1000000], 0)
-        buy = symbols['SCRNVENDOR_ProcessPurchase__Fv']
+        buy = symbols["SCRNVENDOR_ProcessPurchase__Fv"]
         builder = (p.read_int32(buy + 0x338) & 0x3FFFFFF) << 2
         return p, symbols, builder
 
     def test_relocated_ammo_retains_every_call_and_branch_target(self):
-        for name in ('prison_skin_snapshot.bin', 'SAC.p2s.ram', 'sac_finished.p2s.ram'):
+        for name in ("prison_skin_snapshot.bin", "SAC.p2s.ram", "sac_finished.p2s.ram"):
             with self.subTest(capture=name):
                 p, symbols, builder = self.capture(name)
                 original = p.read_bytes(builder, 0x738)
                 targets = tuple(symbols[n] + 8 for n, _, _ in VendorTabs.STORAGE[:2])
                 relocated = VendorTabs.relocate_ammo(original, targets, builder + 0x738)
                 mapping = {offset: target + offset - low
-                           for (low, high), target in zip(((0x70, 0x178), (0x178, 0x284)), targets)
+                           for (low, high), target in zip(((0x70, 0x178), (0x178, 0x284)), targets, strict=True)
                            for offset in range(low, high, 4)}
                 mapping[0x284] = targets[1] + 0x10C
-                for (low, high), target, code in zip(((0x70, 0x178), (0x178, 0x284)), targets, relocated):
-                    for offset, before, after in zip(range(low, high, 4), words(original[low:high]), words(code)):
+                for (low, high), _target, code in zip(((0x70, 0x178), (0x178, 0x284)), targets, relocated, strict=True):
+                    for offset, before, after in zip(
+                        range(low, high, 4), words(original[low:high]), words(code), strict=False
+                    ):
                         op = before >> 26
                         if op in (1, 4, 5, 6, 7, 20, 21, 22, 23) or (op == 17 and before >> 21 & 31 == 8):
                             expected = mapping[offset + 4 + 4 * _signed16(before)]
@@ -140,29 +136,29 @@ class VendorTabsTests(unittest.TestCase):
 
     def test_captured_controller_reads_current_and_previous_frame(self):
         p, symbols, _ = self.capture()
-        address = VendorTabs.controller_address(p, symbols)
-        for current, previous, active, expected in ((8, 0, 1, 8), (8, 8, 1, 0),
-                                                     (4, 0, 1, 4), (4, 0, 0, 0)):
+        address = _controller_address(p, symbols)
+        for current, previous, active, expected in ((8, 0, 1, 8), (8, 8, 1, 0), (4, 0, 1, 4), (4, 0, 0, 0)):
             p.write_int32(address, current)
             p.write_int32(address + 4, previous)
             cpu = CPU(p)
             cpu.r[m.A0] = 0x16C4
-            cpu.run(symbols['CONTROLLER_GetButtonsPressed__FUi'], stubs={
-                symbols['CONTROLLER_CheckContextActive__FUi']: lambda c: c.r.__setitem__(2, active)})
+            cpu.run(
+                symbols["CONTROLLER_GetButtonsPressed__FUi"],
+                stubs={symbols["CONTROLLER_CheckContextActive__FUi"]: lambda c: c.r.__setitem__(2, active)},
+            )
             self.assertEqual(cpu.r[m.V0], expected)
 
     def test_capture_tab_dispatch_reset_and_empty_ammo(self):
         p, symbols, builder = self.capture()
         hooks = LocationHooks(p)
-        hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS, vendor_locations=VENDOR_LOCATIONS,
-                      entitlements={})
+        hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS, vendor_locations=VENDOR_LOCATIONS, entitlements={})
         catalog = VendorCatalog(p)
         edits = catalog.prepare(symbols, hooks)
         for patch in hooks.patches + edits:
             p.write_bytes(patch.address, patch.replacement)
         mode = catalog.tabs.mode_address
         upper = p.read_int32(builder + 4) & 65535
-        add = symbols['ICONMENU_AddItem__FP9tICONMENUUiUiUiUiUiUi']
+        add = symbols["ICONMENU_AddItem__FP9tICONMENUUiUiUiUiUiUi"]
         rows = []
         cpu = CPU(p)
         cpu.r[23] = upper << 16
@@ -171,37 +167,45 @@ class VendorTabsTests(unittest.TestCase):
         p.write_int8(mode, 1)
         cpu = CPU(p)
         cpu.r[23] = upper << 16
-        cpu.run(builder + 0x70, stop=builder + 0x738,
-                stubs={symbols['GADGET_IsGadgetOfChar__F8PLR_TYPE7eGADGET']: lambda c: c.r.__setitem__(2, 0)},
-                max_steps=5000)
+        cpu.run(
+            builder + 0x70,
+            stop=builder + 0x738,
+            stubs={symbols["GADGET_IsGadgetOfChar__F8PLR_TYPE7eGADGET"]: lambda c: c.r.__setitem__(2, 0)},
+            max_steps=5000,
+        )
         self.assertEqual(rows, [0] * len(VENDOR_LOCATIONS))
-        reset = (p.read_int32(symbols['SCRNVENDOR_Init__Fv'] + 0x5C) & 0x3FFFFFF) << 2
+        reset = (p.read_int32(symbols["SCRNVENDOR_Init__Fv"] + 0x5C) & 0x3FFFFFF) << 2
         CPU(p).run(reset, stop=builder)
         self.assertEqual(p.read_int8(mode), 0)
-        for slot in hooks.locations['vendor']:
-            p.write_int8(hooks.tables['vendor'] + slot, 2)
+        for slot in hooks.locations["vendor"]:
+            p.write_int8(hooks.tables["vendor"] + slot, 2)
         CPU(p).run(reset, stop=builder)
         self.assertEqual(p.read_int8(mode), 1)
 
     def test_unknown_ammo_or_storage_layout_fails_before_writes(self):
-        for corrupt in ('ammo', 'storage'):
+        for corrupt in ("ammo", "storage"):
             p, symbols, builder = self.capture()
-            if corrupt == 'ammo':
+            if corrupt == "ammo":
                 p.data[builder + 0xC4] ^= 1
             else:
                 p.data[symbols[VendorTabs.STORAGE[0][0]] + 0x30] ^= 1
             before = bytes(p.data)
-            with self.assertRaisesRegex(RuntimeError, 'changed'):
-                VendorTabs().prepare(p, symbols, SimpleNamespace(patches=[], extra_ranges=[]), builder,
-                                     p.read_bytes(builder, 0x738), builder + 0x78)
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                VendorTabs().prepare(
+                    p,
+                    symbols,
+                    SimpleNamespace(patches=[], extra_ranges=[]),
+                    builder,
+                    p.read_bytes(builder, 0x738),
+                    builder + 0x78,
+                )
             self.assertEqual(p.data, before)
 
     def test_native_ammo_prices_ownership_and_purchase_preserve_ap_flags(self):
         p, symbols, builder = self.capture()
         original = p.read_bytes(builder, 0x738)
         hooks = LocationHooks(p)
-        hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS, vendor_locations=VENDOR_LOCATIONS,
-                      entitlements={})
+        hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS, vendor_locations=VENDOR_LOCATIONS, entitlements={})
         catalog = VendorCatalog(p)
         edits = catalog.prepare(symbols, hooks)
         for patch in hooks.patches + edits:
@@ -212,23 +216,23 @@ class VendorTabsTests(unittest.TestCase):
             lower = p.read_int32(low) & 65535
             return ((p.read_int32(high) & 65535) << 16) + (lower - 65536 if lower & 32768 else lower)
 
-        buy = symbols['SCRNVENDOR_ProcessPurchase__Fv']
+        buy = symbols["SCRNVENDOR_ProcessPurchase__Fv"]
         save = p.read_int32(pair(buy + 0x2C, buy + 0x40))
         price = pair(buy + 0x48, buy + 0x58)
         quantity = pair(buy + 0xD0, buy + 0xD8)
         data, definition, row_pointer = 0x180000, 0x180100, 0x180200
         conversion = (words(original[0x1B0:0x1B4])[0] & 0x3FFFFFF) << 2
-        flags = p.read_bytes(hooks.tables['vendor'], 40)
-        state = {'owned': True, 'hidden': False, 'screen': 8}
+        flags = p.read_bytes(hooks.tables["vendor"], 40)
+        state = {"owned": True, "hidden": False, "screen": 8}
         rows = []
         stubs = {
-            symbols['GADGET_IsGadgetOfChar__F8PLR_TYPE7eGADGET']: lambda c: c.r.__setitem__(2, int(c.r[5] == 5)),
-            symbols['GADGET_PlayerHasGadget__FUi']: lambda c: c.r.__setitem__(2, int(state['owned'])),
-            symbols['GADGET_PlayerHasButItIsHidden__FUi']: lambda c: c.r.__setitem__(2, int(state['hidden'])),
-            symbols['GADGET_GetData__FUi']: lambda c: c.r.__setitem__(2, data),
-            symbols['GADGET_GetDataDef__FUi']: lambda c: c.r.__setitem__(2, definition),
-            symbols['PAUSEMODE_GetCurrentPauseScreen__Fv']: lambda c: c.r.__setitem__(2, state['screen']),
-            symbols['ICONMENU_AddItem__FP9tICONMENUUiUiUiUiUiUi']: lambda c: rows.append(tuple(c.r[5:11])),
+            symbols["GADGET_IsGadgetOfChar__F8PLR_TYPE7eGADGET"]: lambda c: c.r.__setitem__(2, int(c.r[5] == 5)),
+            symbols["GADGET_PlayerHasGadget__FUi"]: lambda c: c.r.__setitem__(2, int(state["owned"])),
+            symbols["GADGET_PlayerHasButItIsHidden__FUi"]: lambda c: c.r.__setitem__(2, int(state["hidden"])),
+            symbols["GADGET_GetData__FUi"]: lambda c: c.r.__setitem__(2, data),
+            symbols["GADGET_GetDataDef__FUi"]: lambda c: c.r.__setitem__(2, definition),
+            symbols["PAUSEMODE_GetCurrentPauseScreen__Fv"]: lambda c: c.r.__setitem__(2, state["screen"]),
+            symbols["ICONMENU_AddItem__FP9tICONMENUUiUiUiUiUiUi"]: lambda c: rows.append(tuple(c.r[5:11])),
             conversion: lambda c: c.r.__setitem__(2, int(c.float(12))),
         }
 
@@ -244,7 +248,7 @@ class VendorTabsTests(unittest.TestCase):
             cpu.r[m.S7] = (p.read_int32(builder + 4) & 65535) << 16
             cpu.r[m.FP] = (p.read_int32(builder + 0x60) & 65535) << 16
             cpu.run(builder + 0x70, stop=builder + 0x738, stubs=stubs, max_steps=5000)
-            self.assertEqual(p.read_bytes(hooks.tables['vendor'], 40), flags)
+            self.assertEqual(p.read_bytes(hooks.tables["vendor"], 40), flags)
             return list(rows)
 
         self.assertEqual(build(7, 100), [(51, 2, 1, 5, 13, 0), (3, 2, 2, 0xFFFFFFFF, 65, 0)])
@@ -253,15 +257,17 @@ class VendorTabsTests(unittest.TestCase):
         for args in ((20, 100), (7, 0), (7, 100, False), (7, 100, True, True)):
             self.assertEqual(build(*args), [])
         build(7, 100)
-        p.write_bytes(row_pointer, struct.pack('<7I', 1, *rows[0]))
+        p.write_bytes(row_pointer, struct.pack("<7I", 1, *rows[0]))
         p.write_int32(price, 65)
         p.write_int32(quantity, 13)
-        stubs.update({
-            symbols['ICONMENU_GetCurrentItemNode__FP9tICONMENU']: lambda c: c.r.__setitem__(2, row_pointer),
-            symbols['SCRNVENDOR_IsMaxAmmoItem__FP14tICONMENU_NODE']: lambda c: c.r.__setitem__(2, 0),
-            symbols['SCRNVENDOR_IsAmmo__FP14tICONMENU_NODE']: lambda c: c.r.__setitem__(2, 1),
-        })
+        stubs.update(
+            {
+                symbols["ICONMENU_GetCurrentItemNode__FP9tICONMENU"]: lambda c: c.r.__setitem__(2, row_pointer),
+                symbols["SCRNVENDOR_IsMaxAmmoItem__FP14tICONMENU_NODE"]: lambda c: c.r.__setitem__(2, 0),
+                symbols["SCRNVENDOR_IsAmmo__FP14tICONMENU_NODE"]: lambda c: c.r.__setitem__(2, 1),
+            }
+        )
         CPU(p).run(buy, stop=buy + 0x338, stubs=stubs)
         self.assertEqual(p.read_int32(save + 0xEC8), 35)
         self.assertEqual(p.read_int32(data + 0x60), 20)
-        self.assertEqual(p.read_bytes(hooks.tables['vendor'], 40), flags)
+        self.assertEqual(p.read_bytes(hooks.tables["vendor"], 40), flags)

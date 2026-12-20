@@ -4,9 +4,10 @@ from unittest.mock import Mock, patch
 
 from NetUtils import NetworkItem
 
+from ..client.context import SACContext
+from ..constants import SacColours
 from ..core import ItemNotifications, death_text, receipt_text, sent_text
 from .test_runtime import Memory
-from ..client.context import SACContext
 
 
 class NotificationTests(unittest.TestCase):
@@ -19,15 +20,15 @@ class NotificationTests(unittest.TestCase):
         self.p.batch_write_int32([(0x206324, 0xFFFFFFFF), (0x206338, 3)])
 
     def test_colors_and_untrusted_names_are_bounded(self):
-        text = receipt_text('X' * 200 + '\x90', 'Y\nZ', True)
-        self.assertIn(b'\x90\x03', text)
-        self.assertIn(b'from \x90\x0bY?Z', text)
+        text = receipt_text("X" * 200 + "\x90", "Y\nZ", True)
+        self.assertIn(SacColours.RED.code, text)
+        self.assertIn(b"from " + SacColours.GREEN.code + b"Y?Z", text)
         self.assertLess(len(text), 256)
-        self.assertTrue(text.endswith(b'\0'))
-        self.assertIn(b'\x90\x0d', receipt_text('Wrench', 'Pangu'))
+        self.assertTrue(text.endswith(b"\0"))
+        self.assertIn(SacColours.PURPLE.code, receipt_text("Wrench", "Pangu"))
 
     def test_native_message_and_pause_are_respected(self):
-        self.n.enqueue('Wrench', 'Pangu')
+        self.n.enqueue("Wrench", "Pangu")
         self.p.write_int32(0x120000, 60)
         self.n.tick()
         self.assertEqual(len(self.n.queue), 1)
@@ -38,26 +39,26 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(self.p.read_int32(0x120018), 14)
 
     def test_displays_one_receipt_without_changing_input_state(self):
-        self.n.enqueue('Wrench', 'Pangu')
-        self.n.enqueue('Trap', 'Player', True)
+        self.n.enqueue("Wrench", "Pangu")
+        self.n.enqueue("Trap", "Player", True)
         self.n.tick()
         self.assertEqual(len(self.n.queue), 1)
         self.assertEqual(self.p.read_int32(0x120000), 240)
         self.assertEqual(self.p.read_int32(0x120018), 0)
         self.assertEqual(self.p.read_int32(0x120010), 0xFFFFFFFF)
         self.assertEqual(self.p.read_int32(0x120014), 0xFFFFFFFF)
-        self.assertIn(b'Wrench', self.p.read_bytes(0x110000, 256))
+        self.assertIn(b"Wrench", self.p.read_bytes(0x110000, 256))
         self.n.tick()
         self.assertEqual(len(self.n.queue), 1)
 
 
 class SentNotificationTests(unittest.TestCase):
     def test_sent_text_names_item_and_receiver(self):
-        text = sent_text('Hookshot', 'Bob\nX', True)
-        self.assertTrue(text.startswith(b'Sent \x90\x03Hookshot'))
-        self.assertIn(b'to \x90\x0bBob?X', text)
-        self.assertTrue(text.endswith(b'\0'))
-        self.assertIn(b'\x90\x0d', sent_text('Hookshot', 'Bob'))
+        text = sent_text("Hookshot", "Bob\nX", True)
+        self.assertTrue(text.startswith(b"Sent " + SacColours.RED.code + b"Hookshot"))
+        self.assertIn(b"to " + SacColours.GREEN.code + b"Bob?X", text)
+        self.assertTrue(text.endswith(b"\0"))
+        self.assertIn(SacColours.PURPLE.code, sent_text("Hookshot", "Bob"))
 
     def test_only_our_items_for_other_players_are_shown(self):
         ctx = SimpleNamespace(slot=1, _worker=SimpleNamespace(request=Mock(return_value=None)),
@@ -81,8 +82,8 @@ class SentNotificationTests(unittest.TestCase):
 
 class DeathNotificationTextTests(unittest.TestCase):
     def test_death_text_names_source_and_cause(self):
-        text = death_text('Bob\nX', 'Bob died on Hydrano.')
-        self.assertTrue(text.startswith(b'DeathLink from \x90\x0bBob?X\x90\x01\n'))
-        self.assertIn(b'\x90\x03Bob died on Hydrano.', text)
-        self.assertTrue(text.endswith(b'\0'))
-        self.assertLess(len(death_text('S' * 200, 'C' * 200)), 256)
+        text = death_text("Bob\nX", "Bob died on Hydrano.")
+        self.assertTrue(text.startswith(b"DeathLink from " + SacColours.GREEN.wrap("Bob?X") + b"\n"))
+        self.assertIn(SacColours.RED.code + b"Bob died on Hydrano.", text)
+        self.assertTrue(text.endswith(b"\0"))
+        self.assertLess(len(death_text("S" * 200, "C" * 200)), 256)

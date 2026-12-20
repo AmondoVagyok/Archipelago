@@ -1,3 +1,4 @@
+from .batch_io import read_blocks
 from .patches import Patch, jump, mips as m, packed
 
 
@@ -9,23 +10,21 @@ class MissionFailure:
     def prepare(self, symbols, allocate):
         self.binding = None
         render = symbols.get("CLANK_MissionFailedText__FPv")
-        entries = []
         # Entry instructions, replayed after setting the failure latch. Only
         # mission and player failure are hooked, not individual Gadgetbot deaths.
-        for name, words in (
+        expected = [(name, symbols.get(name), packed(words)) for name, words in (
             ("PLAYER_PlayerIsDeadRequestLevelRestart__FP6PLAYER", [0x27BDFFF0, 0xFFB00000]),
             ("Begin__11MissionFail", [0x27BDFFE0, 0x240300A1]),
             ("Begin__15MissionFailFall", [0x27BDFFF0, 0xFFB00000]),
             ("Begin__10QwarkDeath", [0x27BDFFE0, 0xFFB10008]),
             ("Begin__16QwarkFallToDeath", [0x27BDFFF0, 0x24030004]),
             ("Arena_FailChallenge__FP4Moby", [0x24020008, 0x03E00008, 0xA0820045]),
-        ):
-            address = symbols.get(name)
-            if address is not None:
-                original = packed(words)
-                if self.pine.read_bytes(address, len(original)) != original:
-                    raise RuntimeError(f"Native failure entry changed: {name}")
-                entries.append((address, original))
+        ) if symbols.get(name) is not None]
+        current = read_blocks(self.pine, [(address, len(original)) for _, address, original in expected])
+        for (name, _, original), found in zip(expected, current, strict=True):
+            if found != original:
+                raise RuntimeError(f"Native failure entry changed: {name}")
+        entries = [(address, original) for _, address, original in expected]
         giant = symbols.get("Enter__14GCP_DeathStateP16GiantClankPlayer")
         if giant is not None:
             original = self.pine.read_bytes(giant, 8)

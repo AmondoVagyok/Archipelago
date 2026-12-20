@@ -35,7 +35,7 @@ class EquipmentOnly:
             routine = storage + len(data)
             data.extend(Entitlements(p).prepare(
                 address=routine, table=table, gadget_base=base, fallback=init).replacement)
-            for site, call in zip(init_sites, init_calls):
+            for site, call in zip(init_sites, init_calls, strict=True):
                 if call != packed([jump(init, True), 0]):
                     raise RuntimeError("Object init call changed")
                 edits.append(Patch(site, packed([jump(init, True)]), packed([jump(routine, True)])))

@@ -25,9 +25,9 @@ class KlunkCompletionTests(unittest.TestCase):
                 self.assertEqual(inv.check_all(all_missions=all_missions), [])
 
     def test_finished_capture_reports_klunk_from_saved_ending(self):
-        capture = Path(__file__).parents[1] / '.research/sac_finished.p2s.ram'
+        capture = Path(__file__).parents[1] / ".research/sac_finished.p2s.ram"
         if not capture.exists():
-            self.skipTest('Local finished-game capture not present')
+            self.skipTest("Local finished-game capture not present")
         p = Memory()
         p.data[:] = capture.read_bytes()
         inv = MissionInventory(p)

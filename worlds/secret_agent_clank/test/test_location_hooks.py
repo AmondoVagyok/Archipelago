@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from ..constants import EQUIPMENT_INTERNAL_TO_DISPLAY, PICKUP_LOCATIONS, VENDOR_LOCATIONS, vendor_location_name
+from ..constants.pickups import PICKUP_LOCATION_BY_INTERNAL
 from ..core import Core
 from ..core.patches import (
     MARKER,
@@ -12,9 +13,8 @@ from ..core.patches import (
     words,
 )
 from ..locations import ALL_LOCATIONS
-from .test_runtime import TEST_BUILD, Memory
-from ..constants.pickups import PICKUP_LOCATION_BY_INTERNAL
 from ..locations.model import SACLocationType
+from .test_runtime import TEST_BUILD, Memory
 
 
 def run_routine(code, gadget, flag):
@@ -120,13 +120,18 @@ class LocationHookTests(unittest.TestCase):
     def test_hook_locations_exist_and_sources_do_not_overlap(self):
         self.assertFalse(set(PICKUP_LOCATIONS) & set(VENDOR_LOCATIONS))
         pickup_names = {EQUIPMENT_INTERNAL_TO_DISPLAY.get(n, n) for n in PICKUP_LOCATIONS.values()}
-        vendor_names = {vendor_location_name(EQUIPMENT_INTERNAL_TO_DISPLAY.get(n, n)) for n in VENDOR_LOCATIONS.values()}
+        vendor_names = {vendor_location_name(EQUIPMENT_INTERNAL_TO_DISPLAY.get(n, n))
+                        for n in VENDOR_LOCATIONS.values()}
         self.assertTrue(pickup_names <= set(ALL_LOCATIONS))
         self.assertTrue(vendor_names <= set(ALL_LOCATIONS))
 
     def test_every_pickup_location_is_reported_by_the_client(self):
-        pickup_types = {SACLocationType.RATCHET_WEAPON, SACLocationType.CLANK_WEAPON,
-                        SACLocationType.CLANK_GADGET, SACLocationType.GADGET_PICKUP}
+        pickup_types = {
+            SACLocationType.RATCHET_WEAPON,
+            SACLocationType.CLANK_WEAPON,
+            SACLocationType.CLANK_GADGET,
+            SACLocationType.GADGET_PICKUP,
+        }
         pickups = {name for name, loc in ALL_LOCATIONS.items() if loc.type in pickup_types}
         self.assertEqual(pickups, set(PICKUP_LOCATION_BY_INTERNAL.values()))
 

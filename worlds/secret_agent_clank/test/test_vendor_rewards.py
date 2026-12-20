@@ -3,8 +3,9 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from ..client import VendorReward
-from ..core.patches import VendorPresentation
+from ..constants import SacColours
 from ..core import RuntimeSymbols, VendorRewards, VendorState
+from ..core.patches import VendorPresentation
 from .test_native_capture_plans import CaptureMemory
 
 
@@ -35,9 +36,9 @@ class VendorRewardsTests(unittest.TestCase):
         manager.tick(symbols)
         self.assertEqual(vendor.read_items()[selected].icon, 73)
         self.assertEqual(p.read_int32(vendor.price_addr), price)
-        for old, new in zip(before, vendor.read_items()):
+        for old, new in zip(before, vendor.read_items(), strict=True):
             self.assertEqual(old._replace(icon=new.icon), new)
-        self.assertIn(b"\x90\x02Progressive Wrench", p.read_bytes(manager.text.mailbox + 16, 88))
+        self.assertIn(SacColours.ORANGE.code + b"Progressive Wrench", p.read_bytes(manager.text.mailbox + 16, 88))
         manager.close()
         self.assertEqual(vendor.read_items(), before)
         self.assertEqual(p.read_int32(manager.text.mailbox), 0)

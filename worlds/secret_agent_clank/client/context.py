@@ -5,11 +5,11 @@ from typing import Any
 from CommonClient import logger
 from NetUtils import ClientStatus
 from Utils import async_start
-from ..world import SecretAgentClankWorld
 
 from ..constants import EQUIPMENT_DISPLAY_TO_INTERNAL
 from ..items import CASE_GADGET_ITEM_TABLE, EFFECT_ITEMS, EQUIPMENT_ITEM_TABLE, TRAP_ITEM_TABLE
 from ..locations import LOCATION_NAME_TO_ID
+from ..world import SecretAgentClankWorld
 from .command_processor import SACCommandProcessor
 from .constants import GAME_NAME
 from .deathlink import DeathLinkMixin
@@ -21,8 +21,7 @@ from .worker_bridge import GameWorker
 
 tracker_loaded = False
 try:
-    from worlds.tracker.TrackerClient import UT_VERSION
-    from worlds.tracker.TrackerClient import TrackerGameContext as CommonContext
+    from worlds.tracker.TrackerClient import UT_VERSION, TrackerGameContext as CommonContext
     tracker_loaded = True
 except ImportError:
     from CommonClient import CommonContext
@@ -48,11 +47,19 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
         self._pine_port = 28011
         self._game_state = {}
         self._worker = GameWorker(self._worker_event)
-        self.pine_connected = False
+        self._settle_pending = False
         self._pine_lock = asyncio.Lock()
+        self._connect_attempts = 0
+        self._connect_reason: str | None = None
+        self._reconnect_requested = asyncio.Event()
         self.slot_data: dict[str, Any] = {}
+        # Unchecked locations Universal Tracker has in logic; None without UT.
+        self._in_logic: frozenset[str] | None = None
+        if tracker_loaded:
+            self.update_callback = self._on_tracker_update
 
         self._location_name_to_id = dict(LOCATION_NAME_TO_ID)
+        self._location_id_to_name = {lid: name for name, lid in LOCATION_NAME_TO_ID.items()}
         self.vendor_scouts = VendorScouts(self._location_name_to_id)
         self._scouted_location_ids: set[int] = set()
         self._locally_checked_locations: set[int] = set()
@@ -69,7 +76,6 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
         self._processed_trap_count: int | None = None
         self._notification_count = None
         self._notification_slot = None
-        self._stealth_identity = None
         self._stealth_load_task = None
         self.debug_logging = False
 
@@ -118,11 +124,13 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
 
     async def _configure_game(self, identity, data, allowed):
         try:
-            status = await self._worker.request("configure", (identity, data, allowed))
+            await self._worker.request("configure", (identity, data, allowed))
             if identity != self._notification_slot:
                 return
-            self.pine_connected = status["connected"]
             await self._worker.request("sync", self._checked_location_names())
+            request = self.vendor_scouts.challenge_request(self.server_locations)
+            if request["locations"]:
+                async_start(self.send_msgs([request]))
             async_start(self._load_bolt_state())
             async_start(self._load_trap_state())
             if data.get("stealth_cases"):
@@ -130,15 +138,15 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
                 await self._stealth_load_task
                 if identity != self._notification_slot or self.exit_event.is_set():
                     return
-            if not self.pine_connected:
-                self._dynamic_pine_port()
-                await self._attempt_pine_connect()
-            else:
-                await self._apply_received_items()
+            if self._dynamic_pine_port():
+                self.is_connected_to_game = False
+                self.game_initialized = False
+                await self.connect_to_game()
+            self.game_configured = True
+            await self._send_menu_status()
         except Exception:
             logger.exception("[SAC] Game worker configuration failed")
-            async with self._pine_lock:
-                await self._teardown_pine_connection()
+            await self.disconnect_from_game()
 
     def _bolt_storage_keys(self) -> tuple[str, str]:
         return (f"secret_agent_clank_delivered_bolts_{self.team}_{self.slot}",
@@ -166,12 +174,12 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
         delivered = self.stored_data[delivered_key]
         if not isinstance(delivered, dict):
             delivered = {"count": int(delivered), "starting_delivered": False}
-        await self._worker.request("bolts", dict(
-            starting_bolts=int(self.slot_data.get("starting_bolts", 0)),
-            delivered=delivered["count"],
-            starting_delivered=delivered["starting_delivered"],
-            pending=self.stored_data[pending_key],
-        ))
+        await self._worker.request("bolts", {
+            "starting_bolts": int(self.slot_data.get("starting_bolts", 0)),
+            "delivered": delivered["count"],
+            "starting_delivered": delivered["starting_delivered"],
+            "pending": self.stored_data[pending_key],
+        })
 
     def _save_bolt_state(self, delivered: dict, pending: dict | None) -> None:
         delivered_key, pending_key = self._bolt_storage_keys()
@@ -206,7 +214,7 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
         ))
 
     async def _apply_received_items(self) -> None:
-        if self.slot is None or not self.pine_connected:
+        if self.slot is None or not self.is_connected_to_game or not self.game_configured:
             return
         received_names = [
             self.item_names[self.game].get(network_item.item, "")
@@ -226,18 +234,16 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
                         sender = self.player_names.get(item.player, f"Player {item.player}")
                         notifications.append((received_names[index], sender, bool(item.flags & 4)))
                 await self._worker.request("items", (
-                    dict(ratchet=ratchet, clank=clank, received_names=received_names), notifications))
+                    {"ratchet": ratchet, "clank": clank, "received_names": received_names}, notifications))
                 if self._notification_count is not None or received_names:
                     self._notification_count = max(self._notification_count or 0, len(received_names))
             except Exception as exc:
-                logger.warning(f"[SAC] PINE call failed while applying items: {exc}. "
-                                "If syncing stops working, use /reconnect.")
-                self.pine_connected = False
+                logger.warning(f"[SAC] PINE call failed while applying items: {exc}")
                 return
         await self._apply_new_traps(received_names)
 
     async def _apply_new_traps(self, received_names: list[str]) -> None:
-        """Apply each trap and XP filler received since the last processed index, stopping at one that can't apply yet."""
+        """Apply traps and XP fillers received since the last processed one, stopping at one that can't apply yet."""
         if self._processed_trap_count is None:
             return
         async with self._pine_lock:
@@ -285,15 +291,15 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
         if pending:
             self.auth = pending
 
-    def _dynamic_pine_port(self) -> None:
-        """Connect to the PCSX2 instance the Dynamic Pine hub started for this slot."""
-        if not self.auth or not dynamicpine_loaded:
-            return
-        if not launched_via_hub():
-            return
+    def _dynamic_pine_port(self) -> bool:
+        """Switch to the PCSX2 instance the Dynamic Pine hub started for this slot; True if the port changed."""
+        if not self.auth or not dynamicpine_loaded or not launched_via_hub():
+            return False
         port = get_pine_port(GAME_NAME, self.auth)
-        if port is not None:
-            self._pine_port = port
+        if port is None or port == self._pine_port:
+            return False
+        self._pine_port = port
+        return True
 
     async def server_auth(self, password_requested: bool = False) -> None:
         if password_requested and not self.password:
@@ -307,6 +313,8 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
             await self.send_msgs([{"cmd": "ConnectUpdate", "tags": list(self.tags)}])
 
     async def connection_closed(self) -> None:
+        self.game_configured = False
+        self.game_initialized = False
         if self._stealth_load_task is not None:
             self._stealth_load_task.cancel()
         async def offline():
@@ -330,7 +338,8 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
             return
 
         if cmd == "Connected":
-            self.pine_connected = False
+            self.game_configured = False
+            self.game_initialized = False
             self._processed_trap_count = None
             identity = (self.seed_name, self.team, self.slot)
             if self._stealth_load_task is not None:
@@ -339,6 +348,7 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
                 self._notification_slot = identity
                 self._notification_count = None
                 self._locally_checked_locations.clear()
+                self._in_logic = None
             self.slot_data = args.get("slot_data", {})
             self.vendor_scouts.rewards.clear()
             self._scouted_location_ids.clear()
@@ -360,6 +370,9 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
                 self.locations_info.values(), self.item_names.lookup_in_slot,
                 lambda slot: self.player_names.get(slot, f"Player {slot}"))
             async_start(self._worker.request("scouts", dict(self.vendor_scouts.rewards)))
+
+        if cmd in ("Retrieved", "SetReply") and self._hints_key() in (args.get("keys") or {args.get("key")}):
+            async_start(self._send_menu_status())
 
         if cmd == "ReceivedItems" and self._notification_count is None:
             self._notification_count = len(self.items_received)
@@ -384,7 +397,25 @@ class SACContext(PineMixin, DeathLinkMixin, RingLinkMixin, TrapLinkMixin, Common
     def _resync_from_ap(self) -> None:
         checked = self._checked_location_names()
         async_start(self._worker.request("sync", checked))
+        async_start(self._send_menu_status())
         async_start(self._apply_received_items())
+
+    def _hints_key(self) -> str:
+        return f"_read_hints_{self.team}_{self.slot}"
+
+    async def _send_menu_status(self) -> None:
+        if not self.game_configured:
+            return
+        hints = self.stored_data.get(self._hints_key()) or []
+        hinted = {self._location_id_to_name[hint["location"]] for hint in hints
+                  if hint["finding_player"] == self.slot and not hint["found"]
+                  and hint["location"] in self._location_id_to_name}
+        await self._worker.request("menu_status", (hinted, self._in_logic))
+
+    def _on_tracker_update(self, locations: list[str]) -> bool:
+        self._in_logic = frozenset(locations)
+        async_start(self._send_menu_status())
+        return True
 
     def _send_goal(self):
         self.finished_game = True

@@ -1,10 +1,12 @@
-from ..constants import CASE_MODULES, SACCases, WEAPON_ORDER, NATIVE_FINISH_CASES, SKINS_BY_CHARACTER, QWARK_GIANT_SKINS
-from .native_runtime import NativeRuntime
+from ..constants import CASE_MODULES, NATIVE_FINISH_CASES, WEAPON_ORDER, SACCases
+from .batch_io import read_blocks, write_blocks
 from .main_menu import is_main_menu
+from .native_runtime import NativeRuntime
 from .patches.asm import packed
 from .patches.bindings import FIELDS, decode_binding
-from .patches.identity import PatchedGameGuard, CodeProbe, WrongPatchedGame
+from .patches.identity import CodeProbe, PatchedGameGuard, WrongPatchedGame
 from .patches.iso_startup_barrier import ISOStartupBarrier
+from .patches.menu_presentation import MenuPresentation
 from .patches.mission_travel import MissionTravel
 from .patches.vendor_catalog import VendorCatalog
 
@@ -22,12 +24,22 @@ class PermanentRuntime(NativeRuntime):
             CodeProbe(self.startup_barrier.routine, self.startup_barrier.routine_code)))
         self.bound = None
         self.frontend_config = None
+        self.menus = MenuPresentation()
 
     def verify(self):
         """Run before any worker command that could touch native memory."""
         self.guard.verify(self.pine)
         p = self.pine
-        state = tuple(p.batch_read_int32([self.startup_barrier.STATE, self.startup_barrier.STATUS, self.startup_barrier.TARGET, self.startup_barrier.HANDLE]))
+        state = tuple(
+            p.batch_read_int32(
+                [
+                    self.startup_barrier.STATE,
+                    self.startup_barrier.STATUS,
+                    self.startup_barrier.TARGET,
+                    self.startup_barrier.HANDLE,
+                ]
+            )
+        )
         loader, status, target, base = state
         if status == 1 and loader in (4, 5):
             record = self.build["modules"].get(str(target))
@@ -36,7 +48,19 @@ class PermanentRuntime(NativeRuntime):
             identity = bytes.fromhex(record["identity"])
             if not identity or p.read_bytes(base + record["identity_offset"], len(identity)) != identity:
                 raise WrongPatchedGame("Loaded level is not this patched build; incompatible ISO or savestate")
-            if tuple(p.batch_read_int32([self.startup_barrier.STATE, self.startup_barrier.STATUS, self.startup_barrier.TARGET, self.startup_barrier.HANDLE])) != state:
+            if (
+                tuple(
+                    p.batch_read_int32(
+                        [
+                            self.startup_barrier.STATE,
+                            self.startup_barrier.STATUS,
+                            self.startup_barrier.TARGET,
+                            self.startup_barrier.HANDLE,
+                        ]
+                    )
+                )
+                != state
+            ):
                 return None
             return target, base
         return None
@@ -50,11 +74,22 @@ class PermanentRuntime(NativeRuntime):
             return
         self.mission_travel = MissionTravel(self.pine)
         self.vendor_catalog = VendorCatalog(self.pine) if record["vendor"] else None
-        objects = {"hooks": self.hooks, "wrench": self.wrench, "mission_travel": self.mission_travel,
-                   "skins": self.skins, "weapon_mods": self.weapon_mods, "progression": self.progression,
-                   "vendor_catalog": self.vendor_catalog, "presentation": self.presentation,
-                   "connection_warning": self.connection_warning, "keycard_hunt": self.keycard_hunt,
-                   "mission_failure": self.progression.mission_failure, "stealth": self.progression.stealth}
+        self.menus = MenuPresentation()
+        objects = {
+            "hooks": self.hooks,
+            "wrench": self.wrench,
+            "mission_travel": self.mission_travel,
+            "menus": self.menus,
+            "skins": self.skins,
+            "weapon_mods": self.weapon_mods,
+            "progression": self.progression,
+            "vendor_catalog": self.vendor_catalog,
+            "presentation": self.presentation,
+            "connection_warning": self.connection_warning,
+            "keycard_hunt": self.keycard_hunt,
+            "mission_failure": self.progression.mission_failure,
+            "stealth": self.progression.stealth,
+        }
         self.presentation.mailbox = self.presentation.timer = None
         for name, fields in record["objects"].items():
             obj = objects[name]
@@ -79,30 +114,39 @@ class PermanentRuntime(NativeRuntime):
 
     def _configure_frontend(self):
         name = self.starting_case.case_name
-        config = packed([CASE_MODULES[name] if name is not None else 1,
-                         int(name == SACCases.ASYANICA_ROOFTOPS), int(name == SACCases.SUCK_AND_JIVE)])
+        config = packed(
+            [
+                CASE_MODULES[name] if name is not None else 1,
+                int(name == SACCases.ASYANICA_ROOFTOPS),
+                int(name == SACCases.SUCK_AND_JIVE),
+            ]
+        )
         self.pine.write_bytes(self.frontend_config, config)
 
     def _initialize(self, checked, entitlements):
         p, hooks = self.pine, self.hooks
         checked = set(checked)
-        for kind, table in hooks.tables.items():
-            count = 32 if kind == "mods" else 20 if kind == "titan" else 40
+        tables = [(kind, table, 32 if kind == "mods" else 20 if kind == "titan" else 40)
+                  for kind, table in hooks.tables.items()]
+        blocks = []
+        for (kind, table, _), current in zip(tables, read_blocks(p, [(table, count) for _, table, count in tables]),
+                                             strict=True):
             # Slots without a location keep their 0 or 4. Marking them checked
             # would hide normal game pickups.
-            flags = bytearray(p.read_bytes(table, count))
+            flags = bytearray(current)
             for slot, name in hooks.locations[kind].items():
                 available = kind == "pickup" or self.vendor_locations is None or name in self.vendor_locations
                 flags[slot] = 2 if name in checked or not available else 3 if kind == "titan" else 1
                 if not available:
                     hooks.reported.add(name)
-            p.write_bytes(table, bytes(flags))
+            blocks.append((table, bytes(flags)))
         hooks.reported.update(checked)
         if hooks.entitlement_table is not None:
             flags = bytearray(41)
             for slot, owned in entitlements.items():
                 flags[slot] = 2 if owned else 1
-            p.write_bytes(hooks.entitlement_table, bytes(flags))
+            blocks.append((hooks.entitlement_table, bytes(flags)))
+        write_blocks(p, blocks)
         self._sync_configuration()
         if self.vendor_catalog is not None:
             self.vendor_catalog.challenge_level = self.progression.ng_plus
@@ -113,22 +157,24 @@ class PermanentRuntime(NativeRuntime):
         self.connection_warning.refresh(self.ap_connected)
 
     def _sync_configuration(self):
-        p, progression = self.pine, self.progression
-        p.write_bytes(progression.config_address, packed([progression.weapon_xp, progression.health_xp, progression.bolts]))
+        progression = self.progression
+        blocks = [(progression.config_address,
+                   packed([progression.weapon_xp, progression.health_xp, progression.bolts]))]
+        if self.hooks.omni_address is not None:
+            blocks.append((self.hooks.omni_address, bytes([self.hooks.omni_mode])))
         if progression.cap_address is not None:
-            caps = bytes((progression.levels.get(name, 0) if progression.manual else
-                          0 if progression.enabled else 255) for name in WEAPON_ORDER)
-            p.write_bytes(progression.cap_address, caps)
+            blocks.append((progression.cap_address, bytes(
+                (progression.levels.get(name, 0) if progression.manual else 0 if progression.enabled else 255)
+                for name in WEAPON_ORDER
+            )))
         if progression.pickup_challenge_address is not None:
-            p.write_int32(progression.pickup_challenge_address, progression.ng_plus)
+            blocks.append((progression.pickup_challenge_address, packed([progression.ng_plus])))
         if self.wrench.ownership_address is not None:
-            p.write_int32(self.wrench.ownership_address, int(self.wrench.unlocked))
-        choices = [self.skins.selected.get(character, 0) for character in SKINS_BY_CHARACTER]
-        choices.append(QWARK_GIANT_SKINS.get(self.skins.selected.get("qwark", 0), 0))
-        p.write_bytes(self.skins.config_address, bytes(choices))
+            blocks.append((self.wrench.ownership_address, packed([int(self.wrench.unlocked)])))
+        blocks += self.skins.config_blocks()
         if self.keycard_hunt.table is not None:
-            p.write_int32(self.keycard_hunt.table, self.keycard_hunt.mask)
-            p.write_int32(self.keycard_hunt.enable_address, int(self.keycard_hunt.enabled))
+            blocks += [(address, packed([value])) for address, value in self.keycard_hunt.config_writes()]
+        write_blocks(self.pine, blocks)
 
     def service(self, checked, entitlements):
         identity = self.verify()
@@ -180,8 +226,7 @@ class PermanentRuntime(NativeRuntime):
         mailbox = self.mission_travel.completion_mailbox
         if self.hooks.module in NATIVE_FINISH_CASES and mailbox is not None and self.pine.read_int32(mailbox) == 1:
             self.on_mission_complete(NATIVE_FINISH_CASES[self.hooks.module])
-            self._reload_current_level()
-            return False
+            self.pine.write_int32(mailbox, 0)
         return True
 
     def close(self, *, disarm=True):

@@ -6,7 +6,8 @@ from worlds.LauncherComponents import (
     icon_paths,
     launch_subprocess,
 )
-from .patcher import SACPatch  # noqa: F401 (registers .apsac with Patch.py)
+
+from .patcher import SACPatch
 from .world import SecretAgentClankWorld  # noqa: F401 (registers the world)
 
 

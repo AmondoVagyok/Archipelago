@@ -1,17 +1,10 @@
 from .compiled_memory import load_plan, ram_arena
+
 """Full hook installation regressions against local read-only research captures."""
 import unittest
-from itertools import product
+from itertools import pairwise, product
 from pathlib import Path
 
-from ..core import (
-    ItemNotifications,
-    MissionFailure,
-    NativeRuntime,
-    RuntimeSymbols,
-    StealthState,
-    is_main_menu,
-)
 from ..constants import (
     PICKUP_LOCATIONS,
     STEALTH_CASES,
@@ -20,6 +13,14 @@ from ..constants import (
     WEAPON_MODS,
     NativeFunctions,
 )
+from ..core import (
+    ItemNotifications,
+    MissionFailure,
+    NativeRuntime,
+    RuntimeSymbols,
+    StealthState,
+    is_main_menu,
+)
 from ..core.patches import (
     MARKER,
     ConnectionWarning,
@@ -27,7 +28,6 @@ from ..core.patches import (
     LocationHooks,
     MissionTravel,
     Progression,
-    TitanOffers,
     TitanVendor,
     VendorCatalog,
     VendorPresentation,
@@ -117,20 +117,30 @@ class NativeCapturePlansTests(unittest.TestCase):
                     hooks.patches.extend(WrenchProgression(p).prepare(symbols, module, arena))
                     hooks.patches.extend(MissionTravel(p).prepare(symbols, module=module))
                     mods = WeaponMods(p)
-                    mods.configure({"operatives": {"Ratchet": 1, "Clank": 1}, "ng_plus": ng, "weapon_mod_ids": [mod.mod_id for mod in WEAPON_MODS]})
+                    mods.configure(
+                        {
+                            "operatives": {"Ratchet": 1, "Clank": 1},
+                            "ng_plus": ng,
+                            "weapon_mod_ids": [mod.mod_id for mod in WEAPON_MODS],
+                        }
+                    )
                     hooks.patches.extend(mods.prepare(symbols, hooks, module, set(), vendor))
                     progression = Progression(p)
                     progression.mission_failure = MissionFailure(p)
-                    progression.configure({"ng_plus": ng, "progressive_weapons": progressive,
-                        "weapon_xp_multiplier": multiplier, "health_xp_multiplier": multiplier, "bolt_multiplier": multiplier})
+                    progression.configure(
+                        {
+                            "ng_plus": ng,
+                            "progressive_weapons": progressive,
+                            "weapon_xp_multiplier": multiplier,
+                            "health_xp_multiplier": multiplier,
+                            "bolt_multiplier": multiplier,
+                        }
+                    )
                     progression.stealth = StealthState(p)
                     progression.stealth.configure(dict.fromkeys(STEALTH_CASES, STEALTH_MAX_PER_CASE))
                     progression.stealth.load({})
-                    if ng and vendor:
-                        hooks.patches.extend(TitanVendor(p).prepare(symbols, hooks, set()))
-                    elif vendor:
-                        hooks.patches.extend(TitanOffers(p).prepare(symbols))
                     if vendor:
+                        hooks.patches.extend(TitanVendor(p).prepare(symbols, hooks, set()))
                         hooks.patches.extend(VendorCatalog(p).prepare(symbols, hooks))
                     if vendor:
                         hooks.patches.extend(VendorPresentation(p).prepare(symbols, hooks))
@@ -139,24 +149,28 @@ class NativeCapturePlansTests(unittest.TestCase):
                     hooks.patches.extend(arena.patches)
                     if module != 31:
                         patched = {patch.address for patch in progression.patches}
-                        for name in (NativeFunctions.GLOBALVARS_ADD_EXPERIENCE,
-                                     NativeFunctions.GLOBALVARS_ADD_CLANK_EXPERIENCE):
+                        for name in (
+                            NativeFunctions.GLOBALVARS_ADD_EXPERIENCE,
+                            NativeFunctions.GLOBALVARS_ADD_CLANK_EXPERIENCE,
+                        ):
                             if symbols.get(name) is not None:
                                 self.assertIn(symbols[name], patched)
                         xp = symbols[NativeFunctions.GADGET_GETS_XP]
                         self.assertIn(xp, patched)
                         self.assertIn(xp + 0x104, patched)
                     spans = sorted((x.address, x.address + len(x.replacement)) for x in hooks.patches)
-                    self.assertTrue(all(b <= c for (a, b), (c, d) in zip(spans, spans[1:])))
+                    self.assertTrue(all(b <= c for (a, b), (c, d) in pairwise(spans)))
                     self.assertEqual(p.data, raw, "Planning must not write RAM")
                     load_plan(hooks)
                     self.assertTrue(ItemNotifications(p).bind(symbols), "Receipt HUD must bind after install")
                     if not vendor:
-                        for name, size in ((NativeFunctions.SCRNVENDOR_PROCESS_PURCHASE, 0x350),
-                                           (NativeFunctions.GADGET_IS_SELLABLE, 0x30)):
+                        for name, size in (
+                            (NativeFunctions.SCRNVENDOR_PROCESS_PURCHASE, 0x350),
+                            (NativeFunctions.GADGET_IS_SELLABLE, 0x30),
+                        ):
                             address = symbols.get(name)
                             if address is not None:
-                                self.assertEqual(p.read_bytes(address, size), raw[address:address + size])
+                                self.assertEqual(p.read_bytes(address, size), raw[address : address + size])
                         self.assertNotIn("vendor", hooks.tables)
                     if progression.stealth.binding is not None:
                         _, counter, site, replacement, address, code = progression.stealth.binding

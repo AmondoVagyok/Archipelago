@@ -3,23 +3,24 @@
 Set SAC_TEST_ISO to run. Plans are prepared in local memory only, never sent
 to PCSX2 and never written to the ISO. This does not test native execution.
 """
+import itertools
 import os
-from pathlib import Path
 import struct
 import unittest
+from pathlib import Path
 
-from ..core.native_runtime import CLANK_MODULES
+from ..core.native_runtime import VENDOR_MODULES
 from ..core.patches import Progression
-from ..patcher.iso import ISOImage
-from ..core.patches.snr2 import SNR2Module, resident_exports
-from ..core.patches.module_compiler import ModuleEdit, compile_module
-from ..core.patches.plan_compiler import compile_native_plan
-from ..patcher.filenames import EXECUTABLE, LEVEL_FILES, FRONTEND
-from .test_runtime import Memory
 from ..core.patches.frontend_build import compile_frontend
+from ..core.patches.iso_startup_barrier import patch_resident_loader
 from ..core.patches.level_build import compile_level, prepare_level
 from ..core.patches.module_arena import reserve_arena
-from ..core.patches.iso_startup_barrier import patch_resident_loader
+from ..core.patches.module_compiler import ModuleEdit, compile_module
+from ..core.patches.plan_compiler import compile_native_plan
+from ..core.patches.snr2 import SNR2Module, resident_exports
+from ..patcher.filenames import EXECUTABLE, FRONTEND, LEVEL_FILES
+from ..patcher.iso import ISOImage
+from .test_runtime import Memory
 
 
 @unittest.skipUnless(os.environ.get("SAC_TEST_ISO"), "Set SAC_TEST_ISO to audit the clean disc")
@@ -39,12 +40,11 @@ class TestDiscNativePlans(unittest.TestCase):
             self.assertNotEqual(patch_resident_loader(executable), executable)
             imports = resident_exports(executable)
             for module, path in LEVEL_FILES.items():
-                vendor = module in CLANK_MODULES or module in (3, 9, 14, 21, 25)
+                vendor = module in VENDOR_MODULES
                 with self.subTest(module=module):
                     data = iso.read_file(path)
                     compiled = compile_level(data, imports, module, vendor)
                     self.assertGreater(len(compiled), len(data))
-                    print(f"Compiled permanent module {module}: {len(data)} -> {len(compiled)}", flush=True)
 
     @unittest.skipUnless(os.environ.get("SAC_TEST_COMPILE"), "Set SAC_TEST_COMPILE for the full native compiler audit")
     def test_compile_complete_native_plans(self):
@@ -54,7 +54,7 @@ class TestDiscNativePlans(unittest.TestCase):
             for module, path in LEVEL_FILES.items():
                 data = iso.read_file(path)
                 vendors = (False, True) if module in (4, 11) else (
-                    module in CLANK_MODULES or module in (3, 9, 14, 21, 25),)
+                    module in VENDOR_MODULES,)
                 for vendor in vendors:
                     with self.subTest(module=module, vendor=vendor):
                         def build(base, loaded, symbols):
@@ -65,7 +65,6 @@ class TestDiscNativePlans(unittest.TestCase):
                             return self._prepare(memory, symbols, module, vendor, 2, 1, 3)
                         compiled = compile_native_plan(data, imports, build)
                         self.assertGreater(len(compiled), len(data))
-                        print(f"Compiled module {module}, vendor={vendor}: {len(data)} -> {len(compiled)} bytes", flush=True)
 
     def test_compiled_level_edits_relocate_like_runtime_edits(self):
         with Path(os.environ["SAC_TEST_ISO"]).open("rb") as source:
@@ -129,14 +128,14 @@ class TestDiscNativePlans(unittest.TestCase):
                 data, start = reserve_arena(iso.read_file(path))
                 rel = SNR2Module(data)
                 vendors = (False, True) if module in (4, 11) else (
-                    module in CLANK_MODULES or module in (3, 9, 14, 21, 25),)
+                    module in VENDOR_MODULES,)
                 for base in (0x800000, 0x908000):
                     loaded, symbols = rel.relocate(base, imports)
                     for vendor in vendors:
                         with self.subTest(module=module, base=hex(base), vendor=vendor):
                             patches, _ = prepare_level(base, loaded, symbols, module, vendor, start)
                             spans = sorted((p.address, p.address + len(p.replacement)) for p in patches)
-                            self.assertTrue(all(b <= c for (_, b), (c, _) in zip(spans, spans[1:])),
+                            self.assertTrue(all(b <= c for (_, b), (c, _) in itertools.pairwise(spans)),
                                             "Patch allocations overlap")
                             for patch in patches:
                                 offset = patch.address - base

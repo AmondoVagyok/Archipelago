@@ -74,7 +74,7 @@ class VendorCatalog(PatchSet):
             return
         writes = []
         current = self.pine.batch_read_int8([address for address, _, _ in self.case_descriptors])
-        for (address, case, unchecked), value in zip(self.case_descriptors, current):
+        for (address, case, unchecked), value in zip(self.case_descriptors, current, strict=True):
             allowed = case in owned_cases and (state[1] > 0 or address not in self.challenge_descriptors)
             desired = unchecked if allowed else 255
             if value != desired:
@@ -90,7 +90,7 @@ class VendorCatalog(PatchSet):
             return
         current = self.pine.batch_read_int8([address for address, _, _ in self.location_descriptors])
         writes = []
-        for (address, name, unchecked), value in zip(self.location_descriptors, current):
+        for (address, name, unchecked), value in zip(self.location_descriptors, current, strict=True):
             desired = unchecked if name in state else 255
             if value != desired:
                 writes.append((address, desired))
@@ -174,5 +174,5 @@ class VendorCatalog(PatchSet):
                 if low < high:
                     a, b = low - patch.address, high - patch.address
                     hooks.patches.append(Patch(low, patch.original[a:b], patch.replacement[a:b]))
-        self.patches = tab_patches + [Patch(builder, original[:len(payload)], bytes(payload))]
+        self.patches = [*tab_patches, Patch(builder, original[:len(payload)], bytes(payload))]
         return self.patches

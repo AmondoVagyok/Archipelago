@@ -1,13 +1,14 @@
 import json
-from pathlib import Path
 import tempfile
 import unittest
-from unittest import mock
 import zipfile
+from pathlib import Path
+from unittest import mock
 
 import Utils
 
 from worlds.Files import AutoPatchRegister
+
 from ..patcher.build import make_patch
 from ..patcher.container import SACPatch
 from ..patcher.filenames import EXECUTABLE, LEVEL_FILES
@@ -18,6 +19,14 @@ from .test_iso import fixture
 NEW_LEVEL = b"SNR2" + bytes(range(256)) * 20
 # The test disc has no IMAGE.ZIP, so the executable stands in as the branded file.
 BRANDED_EXECUTABLE = {"archipelago": b"\x7fELFAP", "multiworldgg": b"\x7fELFMWGG"}
+
+
+def stub_ratchet_actors(test: unittest.TestCase) -> None:
+    """The test disc has no IMAGE.ZIP or actors; test_skins covers those on the real disc."""
+    for name, value in (("IMAGE_ARCHIVE", EXECUTABLE), ("add_ratchet_actors", lambda data: data)):
+        stub = mock.patch(f"worlds.secret_agent_clank.patcher.container.{name}", value)
+        stub.start()
+        test.addCleanup(stub.stop)
 
 
 def fixture_patch(folder: Path) -> tuple[SACPatch, Path, dict[str, Path]]:
@@ -46,6 +55,7 @@ class TestSACPatch(unittest.TestCase):
         self.folder = Path(folder.name)
         self.patch, self.clean, self.expected = fixture_patch(self.folder)
         self.files = sorted(p.name for p in self.folder.iterdir())
+        stub_ratchet_actors(self)
 
     def test_registered_handler(self):
         self.assertIs(AutoPatchRegister.get_handler("example.apsac"), SACPatch)

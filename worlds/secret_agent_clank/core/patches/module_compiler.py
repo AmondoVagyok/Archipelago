@@ -1,8 +1,8 @@
 """Writes patches into a level module and rebuilds its relocation tables, so the
 game's loader relocates the new code wherever the module loads.
 """
-from dataclasses import dataclass
 import struct
+from dataclasses import dataclass
 
 from .snr2 import InvalidModule, Relocation, SNR2Module, word
 

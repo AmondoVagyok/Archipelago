@@ -1,6 +1,7 @@
 import hashlib
 import struct
 
+from ...constants import SacColours
 from ..batch_io import read_blocks, write_blocks
 from ..notifications import ItemNotifications
 from ..symbols import require
@@ -64,7 +65,7 @@ class VendorPresentation(PatchSet):
         call_sites = (*VendorTextLayout.TITLE_CALLS, VendorTextLayout.DESCRIPTION_CALL)
         storage, storage_original, switch, *calls = triangle_storage(
             self.pine, symbols, [(encoded, 12), *((render + site, 4) for site in call_sites)])
-        current_call = dict(zip(call_sites, calls))
+        current_call = dict(zip(call_sites, calls, strict=True))
         w = struct.unpack("<3I", switch)
         if w[0] & 0xFFFF0000 != 0x3C020000 or w[1] != 0x03E00008 or w[2] & 0xFFFF0000 != 0xA0440000:
             raise RuntimeError("Vendor encoded color switch changed")
@@ -100,7 +101,8 @@ class VendorPresentation(PatchSet):
         # Clear the pointer first so the game never draws a half-written entry.
         writes = [(self.mailbox, packed([0]))]
         if reward is not None:
-            text = VendorTextLayout._text(reward.item_name, 88, 2 if reward.progression else 1)
+            text = VendorTextLayout._text(reward.item_name, 88,
+                                           SacColours.ORANGE if reward.progression else SacColours.WHITE)
             text += VendorTextLayout._text("For " + reward.recipient_name + "\nArchipelago reward", 152)
             writes += [(self.mailbox + 4, struct.pack("<3I", row.node_type, row.weapon_id, row.mod_id) + text),
                        (self.mailbox, packed([pointer]))]

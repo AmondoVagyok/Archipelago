@@ -13,11 +13,11 @@ from .constants import (
     PROGRESSIVE_TO_UNLOCK,
     PROGRESSIVE_WRENCH,
     RATCHET_WEAPONS,
-    SACFiller,
     TITAN_ITEMS,
     WEAPON_MODS,
     WRENCH_MOD_ITEMS,
     SACCheats,
+    SACFiller,
     SACRatchetWrenchWeapons,
     SACTraps,
 )

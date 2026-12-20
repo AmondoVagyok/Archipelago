@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import Mock
 
-from ..core.address_maps import BOLTS_ADDRESS
 from ..core import MAX_BOLTS, MAX_BOLTS_PER_PACK, BoltRewards, Core, reward_balance
+from ..core.address_maps import BOLTS_ADDRESS
 from .test_runtime import TEST_BUILD, Memory
 
 

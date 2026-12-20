@@ -1,10 +1,12 @@
 from ...constants import EQUIPMENT_INTERNAL_TO_DISPLAY, NativeFunctions, vendor_location_name
+from ...locations import OMNI_KEY_BY_MODULE
+from ...options import OmniKey
 from ..batch_io import read_blocks
 from .asm import MARKER
 from .entitlements import GADGET_OWNED_OFFSET, GADGET_STRIDE
+from .equipment_only import EquipmentOnly
 from .vendor_only import VendorOnly
 from .weapon_pickup import WeaponPickup
-from .equipment_only import EquipmentOnly
 
 
 class LocationHooks:
@@ -19,11 +21,13 @@ class LocationHooks:
         self.installed = False
         self.permanent = False
         self.entitlement_table = None
+        self.omni_address = None
+        self.omni_mode = OmniKey.option_off
         self.gadget_base = None
         self.catalog_only_ranges = []
 
     def prepare(self, symbols, *, pickup_locations, vendor_locations, checked=(), entitlements=None,
-                vendor_enabled=True):
+                vendor_enabled=True, arena_space=None):
         if self.permanent:
             raise RuntimeError("Disc-installed hooks cannot use the build-time patch planner")
         self.catalog_only_ranges = []
@@ -43,7 +47,7 @@ class LocationHooks:
             plan = WeaponPickup(p).prepare(
                 symbols, give, pickup_locations=pickup_locations,
                 vendor_locations=vendor_locations, checked=checked, entitlements=entitlements,
-                vendor_enabled=vendor_enabled,
+                vendor_enabled=vendor_enabled, arena_space=arena_space,
             )
         self.patches = plan.patches
         self.locations = plan.locations
@@ -58,13 +62,23 @@ class LocationHooks:
     def poll(self):
         if not self.installed:
             return []
-        tables = self._read_if_current([(table, 40) for table in self.tables.values()])
+        spans = [(table, 40) for table in self.tables.values()]
+        watch_lock = self.omni_address is not None and self.omni_mode == OmniKey.option_location
+        if watch_lock:
+            spans.append((self.omni_address + 1, 1))
+        tables = self._read_if_current(spans)
         if tables is None:
             # The level was reloaded, or a savestate loaded; the client binds it again.
             self.installed = False
             return []
         found = []
-        for kind, flags in zip(self.tables, tables):
+        # The lock patch writes 1 to the byte after the mode once a puzzle is solved.
+        if watch_lock and tables.pop() == b"\x01":
+            name = OMNI_KEY_BY_MODULE[self.module]
+            if name not in self.reported:
+                found.append(name)
+                self.reported.add(name)
+        for kind, flags in zip(self.tables, tables, strict=True):
             for slot, name in self.locations[kind].items():
                 if flags[slot] == 2 and name not in self.reported:
                     found.append(name)
@@ -91,7 +105,7 @@ class LocationHooks:
             return
         checked = set(checked)
         writes = [(self.tables[kind] + slot, 2)
-                  for kind, flags in zip(kinds, tables)
+                  for kind, flags in zip(kinds, tables, strict=True)
                   for slot, name in self.locations[kind].items() if name in checked and flags[slot] != 2]
         if writes:
             self.pine.batch_write_int8(writes)

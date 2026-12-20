@@ -43,8 +43,8 @@ class TestProgressiveItems(unittest.TestCase):
         self.assertEqual(world.create_item(PROGRESSIVE_CHALLENGE_MODE).stages, ("Challenge Mode 1", "Challenge Mode 2"))
 
     def test_only_enabled_progressive_items_are_generated(self):
-        off = dict(progressive_weapons="off", progressive_wrench="off", progressive_challenge_mode=False,
-                   infobots="cases", ng_plus=1)
+        off = {"progressive_weapons": "off", "progressive_wrench": "off", "progressive_challenge_mode": False,
+                   "infobots": "cases", "ng_plus": 1}
         cases = (
             ("all off", {}, set()),
             # ng_plus 0 keeps weapons at 4 copies each, so the pool still fits.

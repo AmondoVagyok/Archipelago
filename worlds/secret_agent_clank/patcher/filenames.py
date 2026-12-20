@@ -6,7 +6,6 @@ Keep disc layout knowledge here rather than in native patch builders.
 from types import MappingProxyType
 from typing import Final
 
-SYSTEM_CNF: Final = "/SYSTEM.CNF;1"
 EXECUTABLE: Final = "/SCUS_976.23;1"
 FRONTEND: Final = "/BIN/FE.REL;1"
 IMAGE_ARCHIVE: Final = "/IMAGE.ZIP;1"

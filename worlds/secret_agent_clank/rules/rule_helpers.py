@@ -40,11 +40,11 @@ class HasCase(Rule[TWorld], game="Secret Agent Clank"):
         if world.options.infobots == InfobotsOptions.CASES and self.cases in CASE_NAME_TO_INFOBOT:
             rule = Has(CASE_NAME_TO_INFOBOT[self.cases])
         elif world.options.infobots == InfobotsOptions.PROGRESSIVE_PLANET:
-            rule = HasProgressivePlanet(world, self.cases)
+            rule = has_progressive_planet(world, self.cases)
         return rule.resolve(world)
 
 
-def HasProgressivePlanet(world: "SecretAgentClankWorld", case_name: str) -> Has | False_:
+def has_progressive_planet(world: "SecretAgentClankWorld", case_name: str) -> Has | False_:
     planet = CASE_NAME_TO_CASE[case_name].planet
     order = world.planet_cases.get(planet, [])
     if case_name not in order:

@@ -1,31 +1,39 @@
 import unittest
+from argparse import Namespace
 
-from BaseClasses import CollectionState
+from BaseClasses import CollectionState, MultiWorld, PlandoOptions
+from test.general import gen_steps, setup_multiworld
+
 from Options import OptionError
-from test.general import setup_multiworld
+from worlds.AutoWorld import call_all
 
-from ..locations import ALIEN_CODE_LOCATIONS, KEYCARD_LOCATIONS
+from ..constants import (
+    CASE_NAME_TO_INFOBOT,
+    CASE_NAME_TO_OPERATIVE,
+    CASES_BY_OPERATIVE,
+    PROGRESSIVE_WRENCH,
+    WRENCH_ITEMS,
+    SACCases,
+    SACOperatives,
+    SACRatchetWrenchWeapons,
+)
+from ..constants.operatives import OPTIONAL_OPERATIVES
+from ..constants.ratchet_challenges import SACRatchetChallengeLocations
+from ..constants.ratchet_challenges import TREEHOUSE_CHALLENGES
+from ..constants.weapon_mods import SACWeaponMods
+from ..locations import ALIEN_CODE_LOCATIONS, ALL_ALIEN_CODES_EVENT, KEYCARD_LOCATIONS
+from ..options import Operatives, SecretAgentClankOptions, enabled_operatives
+from ..universal_tracker import setup_options_from_slot_data
 from ..world import SecretAgentClankWorld
 from .bases import SecretAgentClankTestBase
-from ..options import SecretAgentClankOptions
-from ..universal_tracker import setup_options_from_slot_data
-from ..constants import CASE_NAME_TO_OPERATIVE, SACOperatives
-from ..constants.operatives import OPTIONAL_OPERATIVES
-from BaseClasses import PlandoOptions
-from ..options import Operatives, enabled_operatives
-from ..constants import CASE_NAME_TO_INFOBOT, CASES_BY_OPERATIVE, SACCases, SACOperatives
-from argparse import Namespace
-from BaseClasses import MultiWorld
-from test.general import gen_steps
-from worlds.AutoWorld import call_all
-from ..constants.ratchet_challenges import SACRatchetChallengeLocations
-from ..constants import PROGRESSIVE_WRENCH, WRENCH_ITEMS, SACRatchetWrenchWeapons
-from ..locations import ALL_ALIEN_CODES_EVENT
-from ..constants.planets import SACCases
 
 
 class TestGeneration(SecretAgentClankTestBase):
     options = {}
+
+
+class TestGenerationWithTreehouse(SecretAgentClankTestBase):
+    options = {"treehouse_ratchet_challenges": True, "progressive_weapons": "manual"}
 
 
 class TestGenerationWithSkillPoints(SecretAgentClankTestBase):
@@ -69,16 +77,16 @@ class TestGenerationWithKeycards(SecretAgentClankTestBase):
 
 class TestCombinedCollectibles(unittest.TestCase):
     def test_toggle_controls_both_categories_and_tracker_restores_it(self):
-        self.assertNotIn('all_keycards', SecretAgentClankOptions.type_hints)
-        self.assertNotIn('all_alien_codes', SecretAgentClankOptions.type_hints)
+        self.assertNotIn("all_keycards", SecretAgentClankOptions.type_hints)
+        self.assertNotIn("all_alien_codes", SecretAgentClankOptions.type_hints)
         for enabled in (False, True):
-            mw = setup_multiworld(SecretAgentClankWorld, options={'keycards_and_alien_codes': enabled})
+            mw = setup_multiworld(SecretAgentClankWorld, options={"keycards_and_alien_codes": enabled})
             names = {loc.name for loc in mw.get_locations(1)}
             for category in (KEYCARD_LOCATIONS, ALIEN_CODE_LOCATIONS):
                 self.assertEqual(set(category) & names, set(category) if enabled else set())
             world = mw.worlds[1]
             slot = world.fill_slot_data()
-            self.assertEqual(slot['keycards_and_alien_codes'], enabled)
+            self.assertEqual(slot["keycards_and_alien_codes"], enabled)
             mw.re_gen_passthrough = {world.game: slot}
             setup_options_from_slot_data(world)
             self.assertEqual(world.options.keycard_checks_enabled, enabled)
@@ -89,7 +97,7 @@ class TestCombinedCollectibles(unittest.TestCase):
             with self.subTest(disabled=disabled):
                 operatives = {operative: int(operative != disabled) for operative in OPTIONAL_OPERATIVES}
                 mw = setup_multiworld(SecretAgentClankWorld, options={
-                    'keycards_and_alien_codes': True, 'operatives': operatives, 'goal': 'defeat_klunk'})
+                    "keycards_and_alien_codes": True, "operatives": operatives, "goal": "defeat_klunk"})
                 world = mw.worlds[1]
                 names = {loc.name for loc in mw.get_locations(1)}
                 for category in (KEYCARD_LOCATIONS, ALIEN_CODE_LOCATIONS):
@@ -107,7 +115,9 @@ class TestGoalCharacterMismatch(unittest.TestCase):
         option = Operatives.from_any({"Qwark": 1})
         option.verify(SecretAgentClankWorld, "Tester", PlandoOptions.none)
         self.assertEqual(dict(option.value), {"Qwark": 1})
-        world = setup_multiworld(SecretAgentClankWorld, options={"goal": "defeat_klunk", "operatives": {"Qwark": 1}}).worlds[1]
+        world = setup_multiworld(
+            SecretAgentClankWorld, options={"goal": "defeat_klunk", "operatives": {"Qwark": 1}}
+        ).worlds[1]
         self.assertEqual(enabled_operatives(world.options), {"Clank", "Qwark"})
         self.assertEqual(world.fill_slot_data()["operatives"], {"Clank": 1, "Qwark": 1})
 
@@ -121,16 +131,29 @@ class TestGoalCharacterMismatch(unittest.TestCase):
         self.assertIn("Victory: Defeat Klunk", victories)
 
     def test_any_creates_a_victory_for_every_achievable_goal(self):
-        mw = setup_multiworld(SecretAgentClankWorld, options={
-            "goal": "any", "operatives": {"Ratchet": 1, "Gadgetbots": 1, "Special Missions": 1}})
+        mw = setup_multiworld(
+            SecretAgentClankWorld,
+            options={"goal": "any", "operatives": {"Ratchet": 1, "Gadgetbots": 1, "Special Missions": 1}},
+        )
         victories = sorted(loc.name for loc in mw.get_locations(1) if loc.name.startswith("Victory:"))
-        self.assertEqual(victories, ["Victory: All Alien Codes", "Victory: All Gadgetbots",
-                                     "Victory: Defeat Klunk", "Victory: Ratchet Prison Escape"])
+        self.assertEqual(
+            victories,
+            [
+                "Victory: All Alien Codes",
+                "Victory: All Gadgetbots",
+                "Victory: Defeat Klunk",
+                "Victory: Ratchet Prison Escape",
+            ],
+        )
 
     def test_qwark_goals_split_butterqwark_from_every_qwark_case(self):
-        for goal, needed in (("qwark_opera", [SACCases.MADAM_BUTTERQWARK]),
-                             ("these_are_the_real_adventures_of_captain_qwark",
-                              [case.name for case in CASES_BY_OPERATIVE[SACOperatives.QWARK]])):
+        for goal, needed in (
+            ("qwark_opera", [SACCases.MADAM_BUTTERQWARK]),
+            (
+                "these_are_the_real_adventures_of_captain_qwark",
+                [case.name for case in CASES_BY_OPERATIVE[SACOperatives.QWARK]],
+            ),
+        ):
             with self.subTest(goal=goal):
                 mw = setup_multiworld(SecretAgentClankWorld, options={"goal": goal, "infobots": "cases"})
                 world = mw.worlds[1]
@@ -194,7 +217,7 @@ class TestUniversalTrackerRegeneration(unittest.TestCase):
         original = setup_multiworld(SecretAgentClankWorld, seed=1, options={"progressive_wrench": "all_progressive"})
         mw = self.regenerate(original.worlds[1].fill_slot_data(), seed=2)
         self.assertTrue(mw.worlds[1].options.progressive_wrench)
-        self.assertEqual({l.name for l in mw.get_locations(1)}, {l.name for l in original.get_locations(1)})
+        self.assertEqual({loc.name for loc in mw.get_locations(1)}, {loc.name for loc in original.get_locations(1)})
         location = mw.get_location(SACRatchetChallengeLocations.THE_MESS_HALL_NAILS_FOR_BREAKFAST, 1)
         state = mw.get_all_state(False)
         while state.has(PROGRESSIVE_WRENCH, 1):
@@ -222,6 +245,25 @@ class TestUniversalTrackerRegeneration(unittest.TestCase):
 
 
 class TestTreehouseEvent(unittest.TestCase):
+    def test_optional_ratchet_challenges(self):
+        names = set(TREEHOUSE_CHALLENGES.values())
+        for options in ({}, {"operatives": {"Qwark": 1}, "treehouse_ratchet_challenges": True}):
+            mw = setup_multiworld(SecretAgentClankWorld, options=options)
+            self.assertTrue(names.isdisjoint(loc.name for loc in mw.get_locations(1)))
+        mw = setup_multiworld(SecretAgentClankWorld, options={"treehouse_ratchet_challenges": True})
+        slot = mw.worlds[1].fill_slot_data()
+        for game in (mw, TestUniversalTrackerRegeneration.regenerate(slot, 2)):
+            state = game.get_all_state(False)
+            for name in names:
+                loc = game.get_location(name, 1)
+                self.assertFalse(loc.can_reach(CollectionState(game)))
+                self.assertTrue(loc.can_reach(state))
+            mod = game.worlds[1].create_item(SACWeaponMods.PORK_BOMB_GUN_TASTY_PIGS)
+            self.assertTrue(mod.advancement)
+            state.remove(mod)
+            self.assertFalse(game.get_location(TREEHOUSE_CHALLENGES[SACCases.THE_MESS_HALL], 1).can_reach(state))
+
+
     def test_treehouse_is_received_once_every_alien_code_is_reachable(self):
         for codes_enabled in (False, True):
             with self.subTest(keycards_and_alien_codes=codes_enabled):

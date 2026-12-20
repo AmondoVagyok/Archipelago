@@ -1,8 +1,7 @@
 import hashlib
 
 from . import mips as m
-from .asm import Patch, packed, jump
-
+from .asm import Patch, jump, packed
 
 TABLE_OFFSET = 0x21F450
 ENTRY_SIZE = 64
@@ -76,36 +75,36 @@ def prepare_schedule(base, loaded, arena):
 
     emit(m.addiu(m.SP, m.SP, -16), m.sd(m.RA, 8, m.SP), m.sd(m.S0, 0, m.SP),
          *m.li32(m.S0, state), m.lw(m.T0, 8, m.S0))
-    branch(m.T0, m.ZERO, 'done')
+    branch(m.T0, m.ZERO, "done")
     emit(m.lw(m.T0, 12, m.S0))
-    branch(m.T0, m.ZERO, 'emit')
+    branch(m.T0, m.ZERO, "emit")
     emit(m.addiu(m.T0, m.T0, -1), m.sw(m.T0, 12, m.S0))
-    branch(m.ZERO, m.ZERO, 'done')
-    labels['emit'] = len(code)
+    branch(m.ZERO, m.ZERO, "done")
+    labels["emit"] = len(code)
     emit(*m.li32(m.T0, base + 0x21EA18), m.lw(m.T0, 0, m.T0),
          m.sltiu(m.T0, m.T0, RETAIL_COUNT + len(LINES) - 1))
-    branch(m.T0, m.ZERO, 'complete')
+    branch(m.T0, m.ZERO, "complete")
     emit(*m.li32(m.T0, base + 0x21EA18), m.lw(m.T0, 0, m.T0),
          m.addiu(m.T0, m.T0, 1 - RETAIL_COUNT),
          m.lw(m.A0, 0, m.S0), m.addiu(m.T1, m.ZERO, LINE_TICKS),
          m.sw(m.T1, 12, m.S0), m.sltiu(m.T1, m.T0, len(LINES)))
     # If the particle budget skipped a retail line, the index can still be
     # below ours. Show those in the name style.
-    branch(m.T1, m.ZERO, 'spawn')
+    branch(m.T1, m.ZERO, "spawn")
     emit(m.sll(m.T0, m.T0, 3),
          *m.li32(m.T1, styles), m.addu(m.T1, m.T1, m.T0),
          m.lw(m.T0, 4, m.T1), m.sw(m.T0, 12, m.S0),
          m.lw(m.T0, 0, m.T1), m.lw(m.A0, 0, m.S0))
-    branch(m.T0, m.ZERO, 'spawn')
+    branch(m.T0, m.ZERO, "spawn")
     emit(m.lw(m.T0, 16, m.S0))
-    branch(m.T0, m.ZERO, 'spawn')
+    branch(m.T0, m.ZERO, "spawn")
     emit(m.move(m.A0, m.T0))
-    labels['spawn'] = len(code)
+    labels["spawn"] = len(code)
     emit(m.lw(m.A1, 4, m.S0), jump(base + 0xBB4F0, link=True), m.NOP)
-    branch(m.ZERO, m.ZERO, 'done')
-    labels['complete'] = len(code)
+    branch(m.ZERO, m.ZERO, "done")
+    labels["complete"] = len(code)
     emit(m.sw(m.ZERO, 8, m.S0), jump(base + 0xBA650, link=True), m.NOP)
-    labels['done'] = len(code)
+    labels["done"] = len(code)
     emit(m.ld(m.S0, 0, m.SP), m.ld(m.RA, 8, m.SP), m.addiu(m.SP, m.SP, 16),
          jump(base + 0xBAA18), m.NOP)
     for at, rs, rt, label in branches:

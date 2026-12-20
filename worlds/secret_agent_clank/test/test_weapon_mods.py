@@ -1,4 +1,3 @@
-from .compiled_memory import load_plan
 import unittest
 from pathlib import Path
 
@@ -13,9 +12,10 @@ from ..constants import (
     WEAPON_ORDER,
     enabled_mods,
 )
-from ..core.patches import LocationHooks, WeaponMods
 from ..core import RuntimeSymbols
+from ..core.patches import LocationHooks, WeaponMods
 from ..world import SecretAgentClankWorld
+from .compiled_memory import load_plan
 from .test_native_capture_plans import CaptureMemory
 
 
@@ -64,7 +64,13 @@ class WeaponModTests(unittest.TestCase):
         hooks.prepare(symbols, pickup_locations=PICKUP_LOCATIONS,
                       vendor_locations=VENDOR_LOCATIONS, entitlements={})
         mods = WeaponMods(p)
-        mods.configure({"operatives": {"Ratchet": 1, "Clank": 1}, "ng_plus": 1, "weapon_mod_ids": [mod.mod_id for mod in WEAPON_MODS]})
+        mods.configure(
+            {
+                "operatives": {"Ratchet": 1, "Clank": 1},
+                "ng_plus": 1,
+                "weapon_mod_ids": [mod.mod_id for mod in WEAPON_MODS],
+            }
+        )
         hooks.patches.extend(mods.prepare(symbols, hooks, 22, set(), True))
         load_plan(hooks)
         mod = WEAPON_MODS[0]
@@ -88,9 +94,11 @@ class WeaponModTests(unittest.TestCase):
         self.assertEqual(hooks.poll(), [])
 
     def test_challenge_mods_are_pooled_items_for_ratchet(self):
-        for operatives, goal, expected in (({"Ratchet": 1, "Clank": 1}, "defeat_klunk", 1),
-                                           ({"Ratchet": 1}, "ratchet_prison_escape", 1),
-                                           ({"Clank": 1}, "defeat_klunk", 0)):
+        for operatives, goal, expected in (
+            ({"Ratchet": 1, "Clank": 1}, "defeat_klunk", 1),
+            ({"Ratchet": 1}, "ratchet_prison_escape", 1),
+            ({"Clank": 1}, "defeat_klunk", 0),
+        ):
             with self.subTest(operatives=operatives):
                 m = setup_multiworld(SecretAgentClankWorld, seed=1, options={"operatives": operatives, "goal": goal})
                 names = [item.name for item in (*m.itempool, *m.precollected_items[1])]
@@ -116,4 +124,3 @@ class WeaponModTests(unittest.TestCase):
         mods.received = {CHALLENGE_MODS[0].name}
         mods.sync()
         self.assertEqual([p.read_int8(slots[mod.name]) for mod in CHALLENGE_MODS], [1, 0])
-

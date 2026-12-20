@@ -5,15 +5,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from ..client import DeathLinkMixin, SACContext
-from ..core import ActivePlayer, Core, RuntimeSymbols
-from .test_runtime import TEST_BUILD, Memory
-from ..core.patches.loader_state import LoaderStateReader
-from ..core.patches.asm import packed, jump
-from .mips_cpu import CPU
-from ..core.mission_failure import MissionFailure
-from ..client.context import SACContext
+from ..client import DeathLinkMixin
 from ..client.command_processor import SACCommandProcessor
+from ..client.context import SACContext
+from ..core import ActivePlayer, Core, RuntimeSymbols
+from ..core.mission_failure import MissionFailure
+from ..core.patches.asm import jump, packed
+from ..core.patches.loader_state import LoaderStateReader
+from .mips_cpu import CPU
+from .test_runtime import TEST_BUILD, Memory
 
 
 class DeathDetectionTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class DeathDetectionTests(unittest.TestCase):
         self.memory.write_bytes(player + 0xAB4, struct.pack("<h", value))
 
     def health(self, value, maximum=10):
-        self.memory.write_bytes(0x120274, struct.pack('<2f', value, maximum))
+        self.memory.write_bytes(0x120274, struct.pack("<2f", value, maximum))
 
     def install_failure_hook(self):
         render = 0x140000
@@ -56,7 +56,7 @@ class DeathDetectionTests(unittest.TestCase):
             cursor += len(data)
             return address
         patches = self.case.mission_failure.prepare(
-            {'CLANK_MissionFailedText__FPv': render, 'GetStr__Fi': 0x160000}, allocate)
+            {"CLANK_MissionFailedText__FPv": render, "GetStr__Fi": 0x160000}, allocate)
         for edit in patches:
             self.memory.write_bytes(edit.address, edit.replacement)
         return render + 0x14
@@ -74,7 +74,7 @@ class DeathDetectionTests(unittest.TestCase):
         for _ in range(3):
             self.render_failure(render)
             self.case.check_death()
-        self.core.send_deathlink.assert_called_once_with('failed a mission')
+        self.core.send_deathlink.assert_called_once_with("failed a mission")
         self.core._reapply_all_inventories.assert_not_called()
         self.install_failure_hook()  # Next module starts with a fresh latch.
         self.case.check_death()
@@ -139,7 +139,7 @@ class DeathDetectionTests(unittest.TestCase):
         for value in (0x23, 0x23, 0x24):
             self.state(value)
             self.case.check_death()
-        self.core.send_deathlink.assert_called_once_with('died (Ratchet state 0x23)')
+        self.core.send_deathlink.assert_called_once_with("died (Ratchet state 0x23)")
         self.state(0)
         self.case.check_death()
         self.core._reapply_all_inventories.assert_called_once()
@@ -149,14 +149,14 @@ class DeathDetectionTests(unittest.TestCase):
 
     def test_health_alone_never_counts_as_death(self):
         self.case.check_death()
-        for health in (0, -1, float('nan')):
+        for health in (0, -1, float("nan")):
             self.health(health)
             self.case.check_death()
         self.core.send_deathlink.assert_not_called()
         self.health(10)
         self.state(0x23)
         self.case.check_death()
-        self.core.send_deathlink.assert_called_once_with('died (Ratchet state 0x23)')
+        self.core.send_deathlink.assert_called_once_with("died (Ratchet state 0x23)")
 
     def test_all_ratchet_death_states_and_adjacent_live_states(self):
         for state in range(0x21, 0x2E):
@@ -166,10 +166,10 @@ class DeathDetectionTests(unittest.TestCase):
 
     def test_clank_named_deaths_report_cause_without_health(self):
         player = self.case.active_player
-        player.state_kind, player.state_offset = 'Clank', 0xAB8
-        player.death_vtables = {0x150000: 'died', 0x150100: 'fell to their death',
-            0x150200: 'drowned', 0x150300: 'failed a mission',
-            0x150400: 'failed a mission by falling'}
+        player.state_kind, player.state_offset = "Clank", 0xAB8
+        player.death_vtables = {0x150000: "died", 0x150100: "fell to their death",
+            0x150200: "drowned", 0x150300: "failed a mission",
+            0x150400: "failed a mission by falling"}
         player.state_vtables = set(player.death_vtables) | {0x150500}
         self.memory.write_int32(0x120AB8, 0x140000)
         for vtable, cause in player.death_vtables.items():
@@ -252,7 +252,7 @@ class DeathDetectionTests(unittest.TestCase):
     def test_player_pointer_relocation_uses_current_character(self):
         self.case.check_death()
         self.memory.write_int32(0x110000, 0x130000)
-        self.memory.write_bytes(0x130274, struct.pack('<2f', 10, 10))
+        self.memory.write_bytes(0x130274, struct.pack("<2f", 10, 10))
         self.state(0x23)  # The previous character is no longer active.
         self.case.check_death()
         self.core.send_deathlink.assert_not_called()
@@ -262,12 +262,12 @@ class DeathDetectionTests(unittest.TestCase):
 
     def test_native_accessors_in_local_captures(self):
         verified = 0
-        research = Path(__file__).parents[1] / '.research'
-        captures = [*research.glob('*.ram'), *research.glob('prison_skin_snapshot.bin')]
+        research = Path(__file__).parents[1] / ".research"
+        captures = [*research.glob("*.ram"), *research.glob("prison_skin_snapshot.bin")]
         for capture in captures:
             raw = capture.read_bytes()
             symbols = RuntimeSymbols.parse(raw[:0x1000000], 0)
-            if 'PLAYER_GetHitPoints__Fv' not in symbols:
+            if "PLAYER_GetHitPoints__Fv" not in symbols:
                 continue
             with self.subTest(capture=capture.name):
                 memory = Memory()
@@ -275,51 +275,51 @@ class DeathDetectionTests(unittest.TestCase):
                 player = ActivePlayer(memory)
                 player.bind_runtime(symbols)
                 self.assertIsNotNone(player.pointer_address)
-                self.assertIn(player.state_kind, ('Ratchet', 'Clank'))
+                self.assertIn(player.state_kind, ("Ratchet", "Clank"))
                 failure = MissionFailure(memory)
                 failure.prepare(symbols, lambda data: 0x150000)
-                if 'CLANK_MissionFailedText__FPv' in symbols:
+                if "CLANK_MissionFailedText__FPv" in symbols:
                     self.assertIsNotNone(failure.binding)
                 verified += 1
         if not verified:
-            self.skipTest('Local player captures unavailable')
+            self.skipTest("Local player captures unavailable")
 
 
 class DeathNotificationTests(unittest.TestCase):
     def test_worker_event_sends_archipelago_deathlink_bounce(self):
-        ctx = SimpleNamespace(_notification_slot=('seed', 0, 1),
+        ctx = SimpleNamespace(_notification_slot=("seed", 0, 1),
             _death_link_enabled=True, last_death_link=0,
-            auth='Clank player', current_planet='', _worker=SimpleNamespace(request=Mock()))
+            auth="Clank player", current_planet="", _worker=SimpleNamespace(request=Mock()))
         ctx.send_death = AsyncMock()
         ctx._send_death_link_from_sync = lambda value: DeathLinkMixin._send_death_link_from_sync(ctx, value)
         tasks = []
-        with patch('worlds.secret_agent_clank.client.deathlink.async_start',
+        with patch("worlds.secret_agent_clank.client.deathlink.async_start",
                    side_effect=tasks.append):
-            SACContext._worker_event(ctx, 'death', {'cause': 'drowned', 'planet': 'Boltaire Museum'}, ('seed', 0, 1))
+            SACContext._worker_event(ctx, "death", {"cause": "drowned", "planet": "Boltaire Museum"}, ("seed", 0, 1))
         self.assertEqual(len(tasks), 2)
-        ctx._worker.request.assert_called_once_with('death_sent', 'Clank player drowned on Boltaire Museum.')
-        ctx.send_death.assert_called_once_with('Clank player drowned on Boltaire Museum.')
-        self.assertEqual(ctx.current_planet, 'Boltaire Museum')
+        ctx._worker.request.assert_called_once_with("death_sent", "Clank player drowned on Boltaire Museum.")
+        ctx.send_death.assert_called_once_with("Clank player drowned on Boltaire Museum.")
+        self.assertEqual(ctx.current_planet, "Boltaire Museum")
         for task in tasks:
             task.close()
 
 
 class DeathLinkReceiveTests(unittest.IsolatedAsyncioTestCase):
     async def test_received_deathlink_sends_source_and_cause_to_the_game(self):
-        ctx = SimpleNamespace(pine_connected=True, _pine_lock=asyncio.Lock(),
+        ctx = SimpleNamespace(game_initialized=True, _pine_lock=asyncio.Lock(),
                               _worker=SimpleNamespace(request=AsyncMock()))
-        await DeathLinkMixin._receive_death_link(ctx, {'time': 1, 'source': 'Bob', 'cause': 'Bob fell.'})
-        ctx._worker.request.assert_awaited_once_with('death', ('Bob', 'Bob fell.'))
+        await DeathLinkMixin._receive_death_link(ctx, {"time": 1, "source": "Bob", "cause": "Bob fell."})
+        ctx._worker.request.assert_awaited_once_with("death", ("Bob", "Bob fell."))
 
 
     async def test_only_newer_deathlinks_reach_the_game(self):
         ctx = SACContext.__new__(SACContext)
         ctx.last_death_link, ctx._death_link_enabled = 5.0, True
-        with patch('worlds.secret_agent_clank.client.deathlink.async_start') as start:
-            ctx.on_deathlink({'time': 5.0, 'source': 'Me', 'cause': 'Me died.'})  # the one we sent
-            ctx.on_deathlink({'time': 4.0, 'source': 'Bob', 'cause': 'Bob fell.'})
+        with patch("worlds.secret_agent_clank.client.deathlink.async_start") as start:
+            ctx.on_deathlink({"time": 5.0, "source": "Me", "cause": "Me died."})  # the one we sent
+            ctx.on_deathlink({"time": 4.0, "source": "Bob", "cause": "Bob fell."})
             start.assert_not_called()
-            ctx.on_deathlink({'time': 6.0, 'source': 'Bob', 'cause': 'Bob fell.'})
+            ctx.on_deathlink({"time": 6.0, "source": "Bob", "cause": "Bob fell."})
             start.assert_called_once()
             start.call_args.args[0].close()
         self.assertEqual(ctx.last_death_link, 6.0)
@@ -332,6 +332,6 @@ class DeathLinkCommandTests(unittest.TestCase):
                 ctx = SimpleNamespace(_death_link_enabled=current, _set_death_link_enabled=Mock())
                 processor = SACCommandProcessor.__new__(SACCommandProcessor)
                 processor.ctx = ctx
-                with patch('worlds.secret_agent_clank.client.command_processor.async_start'):
+                with patch("worlds.secret_agent_clank.client.command_processor.async_start"):
                     self.assertTrue(processor._cmd_deathlink_mode("toggle"))
                 ctx._set_death_link_enabled.assert_called_once_with(not current)

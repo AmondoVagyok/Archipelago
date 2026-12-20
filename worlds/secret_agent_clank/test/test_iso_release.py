@@ -1,12 +1,13 @@
-from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from Utils import local_path, read_apignore
 
 from ..patcher import SACPatch, load_runtime_build
-from ..patcher.filenames import EXECUTABLE, MODULE_FILES, IMAGE_ARCHIVE
+from ..patcher.filenames import EXECUTABLE, IMAGE_ARCHIVE, MODULE_FILES
 from ..world import SecretAgentClankWorld
-from Utils import local_path, read_apignore
 
 
 class TestISORelease(unittest.TestCase):
@@ -30,11 +31,16 @@ class TestISORelease(unittest.TestCase):
                 world.multiworld = SimpleNamespace(get_out_file_name_base=lambda p: f"seed-P{p}",
                                                    get_player_name=lambda p: f"Agent{p}")
                 world.generate_output(directory)
-            first, second = SACPatch(str(Path(directory, "seed-P1.apsac"))), SACPatch(str(Path(directory, "seed-P2.apsac")))
+            first, second = (
+                SACPatch(str(Path(directory, "seed-P1.apsac"))),
+                SACPatch(str(Path(directory, "seed-P2.apsac"))),
+            )
             first.read()
             second.read()
 
         self.assertEqual((first.player_name, second.player_name), ("Agent1", "Agent2"))
         self.assertEqual((first.build, first.deltas), (second.build, second.deltas))
         self.assertEqual(first.build["build_id"], load_runtime_build()["build_id"])
-        self.assertEqual({file["path"] for file in first.build["files"]}, {EXECUTABLE, IMAGE_ARCHIVE, *MODULE_FILES.values()})
+        self.assertEqual(
+            {file["path"] for file in first.build["files"]}, {EXECUTABLE, IMAGE_ARCHIVE, *MODULE_FILES.values()}
+        )

@@ -1,6 +1,6 @@
 import os
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from ..core.patches import credits
 from ..core.patches.module_arena import ModuleArena, reserve_arena
@@ -75,7 +75,7 @@ class TestInteractiveCredits(unittest.TestCase):
                     self.assertEqual(memory.read_int32(index_address), expected)
                     self.assertEqual(selector.r[4], target + expected * 64)
                     visited.append(memory.read_bytes(selector.r[4], 64).split(b"\0")[0])
-                self.assertEqual(visited[113:count], [line.upper().encode('ascii') for line in credits.LINES])
+                self.assertEqual(visited[113:count], [line.upper().encode("ascii") for line in credits.LINES])
                 self.assertEqual(memory.read_bytes(base + credits.TABLE_OFFSET, size), retail)
 
     def test_authored_end_event_schedules_extra_waves_before_movie(self):
@@ -123,7 +123,7 @@ class TestInteractiveCredits(unittest.TestCase):
 
                 stubs = {base + 0xBB4F0: wave, base + 0xBA650: complete,
                          base + 0xBAA18: lambda machine: None}
-                for frame in range((credits.LINE_TICKS + 1) * 13):
+                for frame in range((credits.LINE_TICKS + 1) * 13):  # noqa: B007 - read by the wave/complete stubs
                     cpu = CPU(memory)
                     cpu.r[16] = 0xDEADBEEF
                     cpu.run(tick, stubs=stubs)
@@ -132,9 +132,9 @@ class TestInteractiveCredits(unittest.TestCase):
                 self.assertEqual([i for _, i in emitted], list(range(113, 113 + len(credits.LINES))))
                 for row in credits.SUBTITLE_ROWS:
                     self.assertEqual(emitted[row][0] - emitted[row - 1][0], 1)
-                self.assertIn('Pangu    Amondo', credits.LINES)
+                self.assertIn("Pangu    Amondo", credits.LINES)
                 self.assertTrue(all('"' not in line for line in credits.LINES))
-                self.assertEqual(credits.LINES[3].strip(), 'Trap')
+                self.assertEqual(credits.LINES[3].strip(), "Trap")
                 self.assertEqual(len(completed), 1)
                 self.assertGreaterEqual(completed[0] - emitted[-1][0], credits.LINE_TICKS)
                 self.assertEqual(memory.read_int32(state + 8), 0)

@@ -122,7 +122,9 @@ class NanotechXPTests(unittest.TestCase):
     def test_ratchet_cases_boost_ratchet_and_the_rest_boost_clank(self):
         for case_id, case in CASE_ID_TO_CASE.items():
             with self.subTest(case=case.name):
-                core = SimpleNamespace(pine=Memory(), _log=Mock(), _debug=Mock(), case=SimpleNamespace(case_id=case_id, symbols={}))
+                core = SimpleNamespace(
+                    pine=Memory(), _log=Mock(), _debug=Mock(), case=SimpleNamespace(case_id=case_id, symbols={})
+                )
                 with patch("worlds.secret_agent_clank.core.core.boost_nanotech", return_value=5) as boost:
                     self.assertTrue(Core._nanotech_xp(core))
                 expected = SACOperatives.RATCHET if case.operative == SACOperatives.RATCHET else SACOperatives.CLANK
@@ -155,21 +157,25 @@ class OneHPTrapTests(unittest.TestCase):
 
     def test_dispatch(self):
         player = Mock(lower_health=Mock(return_value=True))
-        core = SimpleNamespace(case=SimpleNamespace(is_ready=True, active_player=player),
-                               _inventory_initialized=True, _log=Mock())
+        core = SimpleNamespace(
+            case=SimpleNamespace(is_ready=True, active_player=player), _inventory_initialized=True, _log=Mock()
+        )
         self.assertTrue(Core.activate_effect(core, SACTraps.ONE_HP))
         player.lower_health.assert_called_once_with(1.0)
 
 
 class FillerChoiceTests(unittest.TestCase):
     def fillers(self, progressive_weapons):
-        world = SimpleNamespace(random=random.Random(0), options=SimpleNamespace(
-            trap_chance=SimpleNamespace(value=0), progressive_weapons=progressive_weapons))
+        world = SimpleNamespace(
+            random=random.Random(0),
+            options=SimpleNamespace(trap_chance=SimpleNamespace(value=0), progressive_weapons=progressive_weapons),
+        )
         return {SecretAgentClankWorld.get_filler_item_name(world) for _ in range(200)}
 
     def test_every_filler_is_used(self):
-        self.assertEqual(self.fillers(ProgressiveWeaponsOptions.OFF),
-                         {SACFiller.BOLTS, SACFiller.NANOTECH_XP, SACFiller.WEAPON_XP})
+        self.assertEqual(
+            self.fillers(ProgressiveWeaponsOptions.OFF), {SACFiller.BOLTS, SACFiller.NANOTECH_XP, SACFiller.WEAPON_XP}
+        )
 
     def test_no_weapon_xp_with_automatic_progressive_weapons(self):
         self.assertEqual(self.fillers(ProgressiveWeaponsOptions.AUTOMATIC), {SACFiller.BOLTS, SACFiller.NANOTECH_XP})

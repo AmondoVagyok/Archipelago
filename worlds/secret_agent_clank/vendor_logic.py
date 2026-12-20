@@ -9,13 +9,23 @@ from collections import Counter
 from dataclasses import fields
 
 from rule_builder.rules import (
-    And, Or, Has, HasAll, HasAny, HasAllCounts, HasAnyCount,
-    HasFromList, HasFromListUnique, True_, False_, CanReachRegion, Rule,
+    And,
+    CanReachRegion,
+    False_,
+    Has,
+    HasAll,
+    HasAllCounts,
+    HasAny,
+    HasAnyCount,
+    HasFromList,
+    HasFromListUnique,
+    Or,
+    Rule,
+    True_,
 )
 
 from .constants import PROGRESSIVE_TO_UNLOCK, VENDOR_CASES
 from .rules.rule_helpers import AtLeast
-
 
 RULES = {cls.Resolved.rule_name: cls.Resolved for cls in (
     And, Or, Has, HasAll, HasAny, HasAllCounts, HasAnyCount,

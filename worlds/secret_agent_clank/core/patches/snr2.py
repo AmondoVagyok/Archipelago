@@ -1,8 +1,8 @@
 """Reads and relocates SNR2 level modules, matching the SCUS-97623 loader
 (local relocations at 0x175930, imports at 0x175AC8, writer at 0x175010).
 """
-from dataclasses import dataclass
 import struct
+from dataclasses import dataclass
 
 
 class InvalidModule(ValueError):

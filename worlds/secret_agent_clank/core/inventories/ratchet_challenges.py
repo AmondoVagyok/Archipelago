@@ -1,6 +1,7 @@
 import struct
 
 from ...constants import RATCHET_CHALLENGES_BY_CASE
+from ...constants.ratchet_challenges import TREEHOUSE_CHALLENGES
 from ..case_menu import CASE_LABELS, ee_pointer
 from ..global_flags import GlobalFlags
 from .case_events import CaseEventInventory
@@ -8,7 +9,9 @@ from .case_events import CaseEventInventory
 
 class RatchetChallengeInventory(CaseEventInventory):
     def __init__(self, pine):
-        super().__init__(pine, (name for names in RATCHET_CHALLENGES_BY_CASE.values() for name in names))
+        self.prison_names = tuple(name for names in RATCHET_CHALLENGES_BY_CASE.values() for name in names)
+        super().__init__(pine, (*self.prison_names, *TREEHOUSE_CHALLENGES.values()))
+        self.allowed_locations = None
         self.flags = GlobalFlags(pine)
         self.indices = {}
 
@@ -46,11 +49,13 @@ class RatchetChallengeInventory(CaseEventInventory):
         indices = {}
         for row in range(5):
             record = struct.unpack("<8I", self.pine.read_bytes(table + row * 32, 32))
-            names = RATCHET_CHALLENGES_BY_CASE.get(CASE_LABELS.get(record[0]))
+            case = CASE_LABELS.get(record[0])
+            names = RATCHET_CHALLENGES_BY_CASE.get(case)
             if names is None or len(names) != 5 or not 0x54 <= record[4] <= 0x74:
                 return False
             indices.update((name, record[4] + i) for i, name in enumerate(names))
-        if len(indices) != 25 or len(set(indices.values())) != 25:
+            indices[TREEHOUSE_CHALLENGES[case]] = record[4] + 5
+        if len(indices) != len(self.names) or len(set(indices.values())) != len(self.names):
             return False
         self.indices = indices
         return True
@@ -64,4 +69,6 @@ class RatchetChallengeInventory(CaseEventInventory):
         pass
 
     def check(self):
-        return [name for name in self.names if not self.completed[name] and self.get(name)]
+        return [name for name in self.names
+                if (self.allowed_locations is None or name in self.allowed_locations)
+                and not self.completed[name] and self.get(name)]

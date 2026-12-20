@@ -25,6 +25,8 @@ class RatchetSkinOptions:
     KUNG_FU_RATCHET = 8
     ZOMBIE_RATCHET = 9
     DAN = 10
+    STANDARD_RATCHET = 26
+    ROBO_RATCHET = 27
 
 
 @dataclass(frozen=True)

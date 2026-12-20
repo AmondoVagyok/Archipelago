@@ -20,8 +20,8 @@ from ..constants import (
     max_level,
 )
 from ..core.patches import Progression, jump, packed
-from ..rules import CLANK_WEAPON_LEVEL_CASES
 from ..options import ProgressiveWeapons
+from ..rules import CLANK_WEAPON_LEVEL_CASES
 from ..universal_tracker import setup_options_from_slot_data
 from ..world import SecretAgentClankWorld
 from .mips_cpu import CPU
@@ -163,7 +163,8 @@ class WeaponLevelTests(unittest.TestCase):
 
     def test_manual_preserves_earned_levels_freezes_xp_and_bridges_ng(self):
         p = Progression(Memory())
-        p.configure({"progressive_weapons": ProgressiveWeaponsOptions.MANUAL, "ng_plus": 1, "weapon_level_checks": WeaponLevelChecksOptions.ALL})
+        p.configure({"progressive_weapons": ProgressiveWeaponsOptions.MANUAL, "ng_plus": 1,
+                     "weapon_level_checks": WeaponLevelChecksOptions.ALL})
         p.base, p.cap_address = 0x100000, 0x120000
         slot = p.base + WEAPON_ORDER.index("blaster") * 0x74
         name = next(n for n, i in PROGRESSIVE_TO_INTERNAL.items() if i == "blaster")
@@ -191,17 +192,18 @@ class WeaponLevelTests(unittest.TestCase):
         base, caps, xp, wrapper = 0x100000, 0x120000, 0x130000, 0x140000
         for internal in LEVELLED_INTERNALS:
             slot = WEAPON_ORDER.index(internal)
-            for cap, native_level, allowed in ((0, 0, False), (1, 0, False),
-                                               (4, 2, True), (4, 3, False), (8, 3, True)):
+            for cap, native_level, allowed in ((0, 0, False), (1, 0, False), (4, 2, True), (4, 3, False), (8, 3, True)):
                 memory = Memory()
                 memory.write_bytes(caps, bytes([cap] * len(WEAPON_ORDER)))
                 memory.batch_write_int32([(base + slot * 0x74 + 0x5C, native_level)])
                 original = struct.pack("<2I", 0x27BDFFB0, 0xFFB30028)
                 tail, continuation = 0x150000, 0x160000
                 memory.write_bytes(tail, original + packed([jump(xp + 8), 0]))
+
                 def allocate(code):
                     memory.write_bytes(continuation, code)
                     return continuation
+
                 memory.write_bytes(wrapper, Progression.manual_xp_guard(base, caps, tail, allocate))
                 cpu = CPU(memory)
                 cpu.r[29] = 0x700000

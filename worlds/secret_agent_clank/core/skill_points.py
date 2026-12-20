@@ -1,7 +1,7 @@
 
 from ..constants import SKILL_POINT_FLAGS
-from .inventories import EventFlagInventory
 from ..pypine import Pine
+from .inventories import EventFlagInventory
 
 
 class SkillPointState(EventFlagInventory):

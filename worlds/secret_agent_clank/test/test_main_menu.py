@@ -33,7 +33,7 @@ class MainMenuTests(unittest.TestCase):
         notice = MainMenuNotice(self.p, log)
         for _ in range(5):
             notice.poll()
-        log.assert_called_once_with('[SAC] Start a new game')
+        log.assert_called_once_with("[SAC] Start a new game")
         self.p.batch_write_int32([(0x1AAE78, 1)])
         notice.poll()
         self.p.batch_write_int32([(0x1AAE78, 0)])
@@ -46,7 +46,7 @@ class MainMenuTests(unittest.TestCase):
         core._read_native_locations = Mock()
         core.case.check_transition = Mock()
         core.tick()
-        debug.assert_called_once_with('[SAC] Start a new game')
+        debug.assert_called_once_with("[SAC] Start a new game")
         log.assert_not_called()
         core._read_native_locations.assert_not_called()
         core.case.check_transition.assert_not_called()

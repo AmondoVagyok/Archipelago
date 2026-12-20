@@ -15,22 +15,22 @@ from Options import (
 )
 
 from .constants import (
+    ALL_TRAPS,
     OPTIONAL_OPERATIVES,
     STEALTH_MAX_PER_CASE,
-    ALL_TRAPS,
     TRAP_DURATIONS,
     ClankSkinOptions,
-    ProgressiveWrenchOptions,
     GoalOptions,
     InfobotsOptions,
     MissionsOptions,
     ProgressiveWeaponsOptions,
+    ProgressiveWrenchOptions,
     QwarkSkinOptions,
     RatchetSkinOptions,
     RingLinkBehaviorOptions,
+    SACOperatives,
     SkillPointsOptions,
     WeaponLevelChecksOptions,
-    SACOperatives,
 )
 
 
@@ -53,9 +53,9 @@ class ClankSkin(Choice):
 
 class RatchetSkin(Choice):
     """Ratchet's cosmetic skin. In-game keeps your selection in the game's Skins menu.
-    Supported skins are unlocked on AP initialization. Robo-Ratchet is unavailable
-    in the PS2 release. A chosen skin is the initial default;
-    later in-game selections are preserved.
+    Standard Ratchet and Robo-Ratchet are experimental models that share
+    the Robo-Ratchet menu entry. The chosen skin is the initial default.
+    Later in-game selections are preserved.
     """
     display_name = "Ratchet Skin"
     option_in_game = RatchetSkinOptions.IN_GAME
@@ -68,6 +68,8 @@ class RatchetSkin(Choice):
     option_kung_fu_ratchet = RatchetSkinOptions.KUNG_FU_RATCHET
     option_zombie_ratchet = RatchetSkinOptions.ZOMBIE_RATCHET
     option_dan = RatchetSkinOptions.DAN
+    option_standard_ratchet = RatchetSkinOptions.STANDARD_RATCHET
+    option_robo_ratchet = RatchetSkinOptions.ROBO_RATCHET
     default = RatchetSkinOptions.IN_GAME
 
 
@@ -84,6 +86,17 @@ class QwarkSkin(Choice):
     option_maid_qwark = QwarkSkinOptions.MAID_QWARK
     option_lucha_libre_qwark = QwarkSkinOptions.LUCHA_LIBRE_QWARK
     default = QwarkSkinOptions.IN_GAME
+
+
+class OmniKey(Choice):
+    """Off keeps the normal puzzles. Location adds a check for solving the first
+    lock in each applicable case. Skip opens locks on interaction if Clank
+    owns the Omni-Key 5000, without adding checks."""
+    display_name = "Omni-Key"
+    option_off = 0
+    option_location = 1
+    option_skip = 2
+    default = option_off
 
 
 class Missions(Choice):
@@ -127,6 +140,13 @@ class SkillPointCount(Range):
     range_start = 0
     range_end = 30
     default = 5
+
+
+class TreehouseRatchetChallenges(Toggle):
+    """Add five Ratchet challenge locations in High Impact Treehouse after all 27 Alien Codes.
+    Requires Ratchet. These checks do not count toward Ratchet Prison Escape.
+    """
+    display_name = "Treehouse Ratchet Challenges"
 
 
 class KeycardsAndAlienCodes(Toggle):
@@ -406,7 +426,9 @@ class TrapWeight(ItemDict):
 
 
 class TrapDuration(OptionCounter):
-    """How many seconds each trap type stays active once triggered. Gadgetron Debt, One HP and Damage are instant, so they have no duration."""
+    """How many seconds each trap type stays active once triggered.
+    Gadgetron Debt, One HP and Damage are instant, so they have no duration.
+    """
     display_name = "Trap Duration"
     min = 1
     max = 300
@@ -426,10 +448,12 @@ class SecretAgentClankOptions(PerGameCommonOptions):
     ring_link_behavior: RingLinkBehavior
     trap_link: TrapLink
     all_missions: Missions
+    omni_key: OmniKey
     all_cutscenes: AllCutscenes
     skill_points: SkillPoints
     random_skill_points: RandomSkillPoints
     skill_point_count: SkillPointCount
+    treehouse_ratchet_challenges: TreehouseRatchetChallenges
     keycards_and_alien_codes: KeycardsAndAlienCodes
     keycard_hunt: KeycardHunt
     send_scouted_locations: SendScoutedLocations
@@ -460,60 +484,106 @@ class SecretAgentClankOptions(PerGameCommonOptions):
         return bool(self.keycards_and_alien_codes)
 
     @property
+    def treehouse_challenges_enabled(self):
+        return bool(self.treehouse_ratchet_challenges) and SACOperatives.RATCHET in enabled_operatives(self)
+
+    @property
     def alien_code_checks_enabled(self):
         return bool(self.keycards_and_alien_codes)
 
 
 # Options sent in slot_data, for the client and for Universal Tracker to regenerate from.
 SLOT_DATA_OPTIONS = (
-    "infobots", "death_link", "death_amnesty", "ring_link", "ring_link_behavior", "trap_link", "all_missions", "all_cutscenes",
-    "skill_points", "random_skill_points", "skill_point_count", "keycard_hunt", "keycards_and_alien_codes",
-    "send_scouted_locations", "goal", "pick_and_mix_goals", "progressive_wrench", "progressive_weapons",
-    "weapon_level_checks", "nanotech_checks", "ratchet_nanotech_checks", "stealth_takedown_checks",
-    "weapon_xp_multiplier", "health_xp_multiplier", "bolt_multiplier", "ng_plus", "progressive_challenge_mode",
-    "starting_weapons", "starting_gadgets", "starting_bolts", "clank_skin", "ratchet_skin", "qwark_skin",
-    "trap_chance", "trap_weight", "trap_duration",
+    "omni_key",
+    "infobots",
+    "death_link",
+    "death_amnesty",
+    "ring_link",
+    "ring_link_behavior",
+    "trap_link",
+    "all_missions",
+    "all_cutscenes",
+    "skill_points",
+    "random_skill_points",
+    "skill_point_count",
+    "keycard_hunt",
+    "treehouse_ratchet_challenges",
+    "keycards_and_alien_codes",
+    "send_scouted_locations",
+    "goal",
+    "pick_and_mix_goals",
+    "progressive_wrench",
+    "progressive_weapons",
+    "weapon_level_checks",
+    "nanotech_checks",
+    "ratchet_nanotech_checks",
+    "stealth_takedown_checks",
+    "weapon_xp_multiplier",
+    "health_xp_multiplier",
+    "bolt_multiplier",
+    "ng_plus",
+    "progressive_challenge_mode",
+    "starting_weapons",
+    "starting_gadgets",
+    "starting_bolts",
+    "clank_skin",
+    "ratchet_skin",
+    "qwark_skin",
+    "trap_chance",
+    "trap_weight",
+    "trap_duration",
 )
 
 
 sac_option_groups = [
     OptionGroup("SAC Goal Options", [Goal, PickAndMixGoals]),
-    OptionGroup("SAC Game Options", [
-        Infobots,
-        Operatives,
-        NgPlus,
-        ProgressiveChallengeMode,
-        WeaponXPMultiplier,
-        HealthXPMultiplier,
-        BoltMultiplier,
-        RingLink,
-        RingLinkBehavior,
-        TrapLink,
-    ]),
-    OptionGroup("SAC Item Options", [
-        KeycardHunt,
-        ProgressiveWeapons,
-        ProgressiveWrench,
-        StartingWeapons,
-        StartingGadgets,
-        StartingBolts,
-        TrapChance,
-        TrapWeight,
-        TrapDuration,
-    ]),
-    OptionGroup("SAC Location Options", [
-        Missions,
-        AllCutscenes,
-        SkillPoints,
-        RandomSkillPoints,
-        SkillPointCount,
-        WeaponLevelChecks,
-        NanotechChecks,
-        RatchetNanotechChecks,
-        StealthTakedownChecks,
-        KeycardsAndAlienCodes,
-        SendScoutedLocations,
-    ]),
+    OptionGroup(
+        "SAC Game Options",
+        [
+            Infobots,
+            Operatives,
+            NgPlus,
+            ProgressiveChallengeMode,
+            WeaponXPMultiplier,
+            HealthXPMultiplier,
+            BoltMultiplier,
+            RingLink,
+            RingLinkBehavior,
+            TrapLink,
+        ],
+    ),
+    OptionGroup(
+        "SAC Item Options",
+        [
+            KeycardHunt,
+            ProgressiveWeapons,
+            ProgressiveWrench,
+            StartingWeapons,
+            StartingGadgets,
+            StartingBolts,
+            TrapChance,
+            TrapWeight,
+            TrapDuration,
+        ],
+    ),
+    OptionGroup(
+        "SAC Location Options",
+        [
+            OmniKey,
+            Missions,
+            AllCutscenes,
+            SkillPoints,
+            RandomSkillPoints,
+            SkillPointCount,
+            WeaponLevelChecks,
+            NanotechChecks,
+            RatchetNanotechChecks,
+            StealthTakedownChecks,
+            TreehouseRatchetChallenges,
+            KeycardsAndAlienCodes,
+            SendScoutedLocations,
+        ],
+    ),
     OptionGroup("SAC Cosmetics", [ClankSkin, RatchetSkin, QwarkSkin]),
 ]
 

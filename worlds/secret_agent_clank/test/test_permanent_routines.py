@@ -1,12 +1,11 @@
 import unittest
 
-from ..core.patches.asm import packed
-from ..core.patches.progression import Progression
+from ..core.patches.asm import jump, packed
+from ..core.patches.frontend_build import RETAIL_BASE, prepare_frontend
 from ..core.patches.module_arena import ModuleArena
-from ..core.patches.vendor_icon import prepare_vendor_icon
-from ..core.patches.frontend_build import prepare_frontend, RETAIL_BASE
+from ..core.patches.progression import Progression
 from ..core.patches.starting_case import StartingCase
-from ..core.patches.asm import jump
+from ..core.patches.vendor_icon import prepare_vendor_icon
 from .mips_cpu import CPU
 from .test_runtime import Memory
 

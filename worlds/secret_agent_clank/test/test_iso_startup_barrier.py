@@ -1,9 +1,16 @@
 import struct
 import unittest
 
-from ..core.patches.loader_state import LoaderStateReader, StartupBarrierLost
 from ..core.patches.iso_startup_barrier import (
-    LEASE, ROUTINE_SIZE, ISOStartupBarrier, find_routine_space, patch_resident_loader, routine_code, site_code)
+    LEASE,
+    ROUTINE_SIZE,
+    ISOStartupBarrier,
+    find_routine_space,
+    patch_resident_loader,
+    routine_code,
+    site_code,
+)
+from ..core.patches.loader_state import LoaderStateReader, StartupBarrierLost
 from .test_runtime import Memory
 
 ROUTINE = 0x1C0000
