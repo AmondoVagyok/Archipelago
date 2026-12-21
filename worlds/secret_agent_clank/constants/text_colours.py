@@ -16,6 +16,8 @@ class SacColours(IntEnum):
     BLUE = 0x0A
     GREEN = 0x0B
     ORANGE = 0x0C
+    LIGHT_PURPLE = 0x05
+    TEAL = 0x06
     PURPLE = 0x0D
     BROWN = 0x0E
     WHITE = 0x0F
@@ -36,7 +38,7 @@ def item_colour(flags: int) -> SacColours:
     if flags & TRAP_FLAG:
         return SacColours.RED
     if flags & PROGRESSION_FLAG:
-        return SacColours.PURPLE
+        return SacColours.LIGHT_PURPLE
     if flags & USEFUL_FLAG:
-        return SacColours.BLUE
-    return SacColours.WHITE
+        return SacColours.TEAL
+    return SacColours.GREEN
