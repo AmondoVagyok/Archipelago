@@ -118,7 +118,8 @@ class MenuRewardTests(unittest.TestCase):
         menus.tick(address, 17, {name}, set(), scouts)
         self.assertEqual(memory.read_int32(address + 8), 0x3FD)
         self.assertEqual(memory.read_bytes(address + 12, 512).split(b"\0")[0],
-                         b"Reward: " + SacColours.PURPLE.wrap("Golden Sword") + b"\nFor Other Player\n\nWin the round.")
+                         b"Reward: " + SacColours.PURPLE.wrap("Golden Sword") + b"\n" + SacColours.WHITE.code
+                         + b"For Other Player\n\nWin the round.")
         menus.tick(address, 17, {name}, {name}, scouts)
         self.assertTrue(memory.read_bytes(address + 12, 512).startswith(b"Checked:"))
         memory.write_int32(address, 0x3FE)

@@ -147,7 +147,7 @@ class MenuRewards:
             if reward and name in allowed:
                 status = b"Checked: " if name in checked else b"Reward: "
                 data = (status + item_colour(reward.flags).wrap(_ascii(reward.item_name))
-                        + b"\nFor " + _ascii(reward.recipient_name))
+                        + b"\n" + SacColours.WHITE.code + b"For " + SacColours.ORANGE.code + _ascii(reward.recipient_name) + SacColours.WHITE.code)
                 description = True
         key = (data, pointer)
         if not data:
