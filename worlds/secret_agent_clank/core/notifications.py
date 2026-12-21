@@ -12,7 +12,7 @@ def _clean(value, limit):
 
 def _item_text(verb, item, preposition, player, flags):
     return (verb + b" " + item_colour(flags).wrap(_clean(item, 45)) + b"\n"
-            + preposition + b" " + SacColours.GREEN.wrap(_clean(player, 30)) + b"\0")
+            + preposition + b" " + SacColours.ORANGE.wrap(_clean(player, 30)) + b"\0")
 
 
 def receipt_text(item, sender, flags=0):
@@ -24,7 +24,7 @@ def sent_text(item, receiver, flags=0):
 
 
 def death_text(source, cause):
-    return (b"DeathLink from " + SacColours.GREEN.wrap(_clean(source, 30)) + b"\n"
+    return (b"DeathLink from " + SacColours.ORANGE.wrap(_clean(source, 30)) + b"\n"
             + SacColours.RED.wrap(_clean(cause, 45)) + b"\0")
 
 
