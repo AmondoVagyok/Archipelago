@@ -145,8 +145,10 @@ class MenuRewards:
             name = CHALLENGES[selected]
             reward = scouts.rewards.get(LOCATION_NAME_TO_ID[name])
             if reward and name in allowed:
-                status = b"Checked: " if name in checked else b"Reward: "
-                data = (status + item_colour(reward.flags).wrap(_ascii(reward.item_name))
+                if name in checked:
+                    data = SacColours.GREEN.wrap(b"All Rewards Collected!")
+                else:
+                    data = (b"Reward: " + item_colour(reward.flags).wrap(_ascii(reward.item_name))
                         + b"\n" + SacColours.WHITE.code + b"For " + SacColours.ORANGE.code + _ascii(reward.recipient_name) + SacColours.WHITE.code)
                 description = True
         key = (data, pointer)
