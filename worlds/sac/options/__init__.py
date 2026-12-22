@@ -12,7 +12,7 @@ from .game_progress import *
 from .skillpoints import *
 
 
-from Options import OptionGroup, PerGameCommonOptions
+from Options import OptionGroup, PerGameCommonOptions, StartInventoryPool
 from worlds.sac.constants.options import GoalOptions, SkillPointsOptions
 from dataclasses import dataclass
 
@@ -82,6 +82,9 @@ class SecretAgentClankOptions(PerGameCommonOptions):
     trap_chance: TrapChance
     trap_weight: TrapWeight
     trap_duration: TrapDuration
+
+    #start inventory from pool
+    start_inventory_from_pool: StartInventoryPool
 
 
     # early enforcement checks
