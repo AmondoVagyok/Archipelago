@@ -12,7 +12,7 @@ from .game_progress import *
 from .skillpoints import *
 
 
-from Options import OptionGroup, PerGameCommonOptions
+from Options import OptionGroup, PerGameCommonOptions, StartInventoryPool
 from worlds.sac.constants.options import GoalOptions, SkillPointsOptions
 from dataclasses import dataclass
 
@@ -82,6 +82,9 @@ class SecretAgentClankOptions(PerGameCommonOptions):
     trap_chance: TrapChance
     trap_weight: TrapWeight
     trap_duration: TrapDuration
+
+    #start inventory from pool
+    start_inventory_from_pool: StartInventoryPool
 
 
     # early enforcement checks
@@ -182,19 +185,19 @@ SLOT_DATA_OPTIONS = [
 
 
 sac_option_groups = [
-    OptionGroup("Goal Options", [Goal, PickAndMixGoals]),
     OptionGroup(
-            "Game Link Options",
-            [
-                DeathLink,
-                DeathLinkAmnesty,
-                RingLink,
-                RingLinkBaseMultiplier,
-                TrapLink,
-            ],
-        ),
+        "SAC Game Link Options",
+        [
+            DeathLink,
+            DeathLinkAmnesty,
+            RingLink,
+            RingLinkBaseMultiplier,
+            TrapLink,
+        ],
+    ),
+    OptionGroup("SAC Goal Options", [Goal, PickAndMixGoals]),
     OptionGroup(
-        "Game Options",
+        "SAC Game Options",
         [
             Infobots,
             Operatives,
@@ -205,9 +208,8 @@ sac_option_groups = [
             BoltMultiplier,
         ],
     ),
-    
     OptionGroup(
-        "Item",
+        "SAC Item Options",
         [
             KeycardHunt,
             ProgressiveWeapons,
@@ -221,7 +223,7 @@ sac_option_groups = [
         ],
     ),
     OptionGroup(
-        "Location",
+        "SAC Location Options",
         [
             OmniKey,
             Missions,
@@ -238,5 +240,5 @@ sac_option_groups = [
             SendScoutedLocations,
         ],
     ),
-    OptionGroup("Cosmetics", [ClankSkin, RatchetSkin, QwarkSkin]),
+    OptionGroup("SAC Cosmetic Options", [ClankSkin, RatchetSkin, QwarkSkin]),
 ]
