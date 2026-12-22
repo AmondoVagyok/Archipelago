@@ -1,4 +1,6 @@
-from .options import ClankSkinOptions as C, QwarkSkinOptions as Q, RatchetSkinOptions as R
+from .options import ClankSkinOptions as C
+from .options import QwarkSkinOptions as Q
+from .options import RatchetSkinOptions as R
 
 RATCHET_SKINS = {
     "prison_scrubs": R.PRISON_SCRUBS,

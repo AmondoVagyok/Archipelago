@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from .types import GlobalFlag
+
 
 @dataclass(frozen=True)
 class SACKeycardLocations:
@@ -15,10 +17,10 @@ class SACKeycards:
     YELLOW = "Yellow Keycard"
 
 
-KEYCARD_BITS: dict[str, int] = {
-    SACKeycardLocations.RED_KEYCARD: 0,
-    SACKeycardLocations.BLUE_KEYCARD: 1,
-    SACKeycardLocations.YELLOW_KEYCARD: 2,
+KEYCARD_FLAGS: dict[str, GlobalFlag] = {
+    SACKeycardLocations.RED_KEYCARD: GlobalFlag(0xAA, 1 << 0),
+    SACKeycardLocations.BLUE_KEYCARD: GlobalFlag(0xAA, 1 << 1),
+    SACKeycardLocations.YELLOW_KEYCARD: GlobalFlag(0xAA, 1 << 2),
 }
 
 

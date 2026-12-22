@@ -4,8 +4,7 @@ import traceback
 from worlds.sac.client.constants import DEFAULT_PINE_PORT, GAME_ID, GAME_NAME
 from worlds.sac.client.other_ratchet_games import GAME_ID_TO_OTHER_RATCHET
 from worlds.sac.client.vendor_scouts import VendorScouts
-from worlds.sac.constants import AGENCY_VENDORS_BY_CASE, CASE_ID_TO_CASE, CLANK_GADGETS
-from worlds.sac.constants.equipment import EQUIPMENT_TABLE
+from worlds.sac.constants import CASE_ID_TO_CASE, GameState, ResidentLoader
 from worlds.sac.constants.options import GoalOptions, MissionsOptions
 from worlds.sac.core import Core
 from worlds.sac.core.patches.identity import WrongPatchedGame
@@ -45,7 +44,6 @@ class GameRuntime:
             Command.UPDATE_SETTINGS: self._update_settings,
             Command.AP_DISCONNECTED: self._ap_disconnected,
             Command.LOAD_BOLTS: self._load_bolts,
-            Command.LOAD_STEALTH: self._load_stealth,
             Command.RESET_TRAPS: self._reset_traps,
             Command.SAC_INFO: self._sac_info,
         }
@@ -53,10 +51,9 @@ class GameRuntime:
 
     def _make_core(self):
         self.core = Core(self.pine, log=lambda message: self.event(Event.LOG, message),
-                         debug=lambda message: self.event(Event.DEBUG, message), permanent_build=self.permanent_build)
+                         debug=lambda message: self.event(Event.DEBUG, message), build=self.permanent_build)
         self.scouts = VendorScouts(LOCATION_NAME_TO_ID)
         self.core.vendor_rewards.scouts = self.scouts
-        self.core.native_runtime.configure_vendors(AGENCY_VENDORS_BY_CASE)
         self.core.wire(
             send_location=self.location,
             send_deathlink=lambda cause: self.event(Event.DEATH, {"cause": cause, "planet": self._planet_name()}),
@@ -66,13 +63,12 @@ class GameRuntime:
             missions_all=lambda: self.data["missions"] == MissionsOptions.ALL,
             on_bolt_state_changed=lambda delivered, pending: self.event(Event.BOLTS, (delivered, pending)),
         )
-        self.core.stealth.on_count = lambda counts: self.event(Event.STEALTH, counts)
 
     def event(self, kind: Event, value):
         self.emit(kind, value, self.identity)
 
     def _planet_name(self):
-        case = CASE_ID_TO_CASE.get(self.core.case.case_id)
+        case = CASE_ID_TO_CASE.get(self.core.module)
         return case.planet if case else None
 
     def location(self, name):
@@ -110,7 +106,7 @@ class GameRuntime:
         """Close Core while the patched game is still verified, then drop the PINE socket."""
         try:
             if self.connected:
-                self.core.native_runtime.verify()
+                self.core.verify()
                 self.core.close()
         except Exception:
             self.pine.discard()
@@ -119,7 +115,7 @@ class GameRuntime:
             self.pine.disconnect()
             self.connected = False
             self.settled = False
-            self.core.case.is_ready = False
+            self.core.ready = False
             self.current_game = None
             self.emulator_connected = False
 
@@ -144,7 +140,7 @@ class GameRuntime:
             self.event(Event.LOG, "Version Detected: US release")
         if not self.connected:
             try:
-                self.core.native_runtime.verify()
+                self.core.verify()
             except WrongPatchedGame as error:
                 self.connect_error = f"{error}. Boot the patched ISO from your .apsac file."
                 return False
@@ -180,19 +176,16 @@ class GameRuntime:
         self.settled = False
         if not self.connected:
             return
-        native = self.core.native_runtime
         try:
-            identity = native.verify()
+            self.core.verify()
         except Exception:
-            native.close(disarm=False)
+            self.core.runtime.close(disarm=False)
             self.pine.discard()
-            self.core.case.is_ready = False
+            self.core.ready = False
             self.pine.disconnect()
             self.connected = False
             raise
-        self.settled = identity == native.bound and native._gameplay_settled(require_current=False)
-        if not self.settled:
-            self.core.case.is_ready = False
+        self.settled = self.core.ready
 
     def dispatch(self, command, payload):
         if command in CONNECTION_COMMANDS:
@@ -220,19 +213,21 @@ class GameRuntime:
         self.received.clear()
         if changed:
             w.notifications.queue.clear()
-        w.stealth.configure(dict(data.get("stealth_cases", {})), reset=changed)
+        w.stealth.configure(dict(data.get("stealth_cases", {})))
         w.bolt_rewards.enabled = False
         self.scouts.rewards.clear()
-        w.native_runtime.ap_connected = True
-        w.native_runtime.starting_case.configure(data)
+        w.ap_connected = True
+        w.runtime.starting_case.configure(data)
         w.progression.configure(data)
-        w.location_hooks.omni_mode = data["omni_key_options"]
+        w.nanotech.configure(w.progression.nanotech_checks_enabled, w.progression.ratchet_nanotech_checks_enabled)
+        w.omni_mode = data["omni_key_options"]
         w.ring_link.configure(data["ring_link"], data["bolt_multiplier"], data["ring_link_base_multiplier"])
         w.vendor_logic = VendorLogic(data["vendor_rules"])
-        w.native_runtime.available_vendor_locations = frozenset()
+        w.available_vendor_locations = frozenset()
         w.keycards.hunt.enabled = bool(data["keycard_hunt"])
         w.skins.configure(data)
-        w.weapon_mods.configure(data)
+        w.weapon_mods.configure({name for name, count in data["operatives"].items() if count},
+                                w.progression.max_challenge_mode, data["weapon_mod_ids"])
         w.wrench.enabled = bool(data["progressive_wrench"])
         w.planet_cases = data.get("planet_cases")
         w.traps.durations.update(data["trap_duration"])
@@ -242,17 +237,12 @@ class GameRuntime:
             if w.goal == GoalOptions.PICK_AND_MIX else None
         )
         w._goal_sent = False
-        w.native_runtime.vendor_locations = self.allowed
+        w.allowed_locations = frozenset(self.allowed)
         w.skill_points.allowed_locations = self.allowed
         w.ratchet_challenges.allowed_locations = self.allowed
 
     def _apply_inventory(self):
-        received = set(self.received)
-        self.core.apply_inventory(
-            ratchet={item.slot: item.name in received for item in EQUIPMENT_TABLE},
-            clank={name: name in received for name in CLANK_GADGETS},
-            received_names=self.received,
-        )
+        self.core.apply_inventory(self.received)
 
     def _apply_effects(self, names) -> int:
         """How many of `names`, in order, applied; the rest wait for a later tick."""
@@ -288,9 +278,9 @@ class GameRuntime:
         w.tick()
 
         result = TickResult(
-            case_id=w.case.case_id,
+            case_id=w.module,
             vendor_active=w.vendor.active,
-            vendor_locations=tuple(w.native_runtime.available_vendor_locations or ()),
+            vendor_locations=tuple(w.available_vendor_locations or ()),
             rings_out=w.ring_link.poll(w.bolt_balance()),
             settled=self.settled,
         )
@@ -298,7 +288,7 @@ class GameRuntime:
             return result
         for source, cause in request.deaths_in:
             w.notifications.enqueue_death(source, cause)
-            w.case.receive_death()
+            w.receive_death()
         result.rings_in_applied = bool(request.rings_in) and w.receive_ring_link(request.rings_in)
         result.linked_traps_applied = self._apply_effects(request.linked_traps)
         result.effects_applied = self._apply_effects(request.effects)
@@ -315,38 +305,30 @@ class GameRuntime:
         return None
 
     def _ap_disconnected(self, _):
-        self.core.native_runtime.ap_connected = False
+        self.core.ap_connected = False
 
     def _load_bolts(self, state: dict):
         self.core.bolt_rewards.configure(**state)
-
-    def _load_stealth(self, counts: dict):
-        self.core.stealth.load(counts)
-        self.core.stealth.on_count(dict(self.core.stealth.counts))
 
     def _reset_traps(self, _):
         return self.settled and self.core.reset_traps()
 
     def _sac_info(self, _):
         w = self.core
-        barrier = w.native_runtime.startup_barrier
+        barrier = w.runtime.barrier
         loader = None
         if self.connected:
-            addresses = (barrier.SIGNATURE_START, barrier.STATE, barrier.STATUS, barrier.TARGET, barrier.HANDLE,
-                         0x206324, 0x206328, 0x206338)
+            addresses = (ResidentLoader.SIGNATURE_START, ResidentLoader.STATE, ResidentLoader.STATUS,
+                         ResidentLoader.TARGET, ResidentLoader.HANDLE,
+                         GameState.REQUESTED_MODULE, GameState.CURRENT_MODULE, GameState.STATE)
             loader = dict(zip(
                 ("barrier_instruction", "state", "status", "target", "handle",
                  "requested_module", "current_module", "game_state"),
                 (f"0x{value:08X}" for value in self.pine.batch_read_int32(list(addresses))), strict=True))
-        return {"case_id": w.case.case_id, "inventory_initialized": w._inventory_initialized,
-                "hooks_installed": w.location_hooks.installed,
+        return {"module": w.module, "ready": w.ready, "inventory_initialized": w._inventory_initialized,
                 "loader": loader, "startup_barrier_attached": barrier.attached,
-                "reload_requested": w.native_runtime.reload_requested,
-                "stealth_loaded": w.stealth.loaded,
                 "stealth_cases": len(w.stealth.cases),
-                "awaiting_start": w.native_runtime.awaiting_start,
-                "generation": w.native_runtime.generation,
-                "owned_equipment": sorted(slot.name for slot, owned in w._owned_equipment().items() if owned),
+                "owned_equipment": sorted(slot.name for slot, owned in w.entitlements().items() if owned),
                 "missions": repr(w.missions)}
 
 

@@ -17,10 +17,11 @@ from .keycard_hunt import build_keycard_hunt
 from .level_plan import LevelPlan
 from .menu_presentation import build_menus
 from .mission_travel import build_mission_travel
-from .native_layouts import one_liner
+from .native_layouts import native, one_liner
 from .omni_key import build_omni_key
 from .progression import build_progression
 from .skins import build_skins
+from .text_box import build_hud_effects
 from .titan_vendor import build_titan_vendor
 from .vendor_catalog import build_vendor_catalog
 from .vendor_icon import build_vendor_icon
@@ -48,6 +49,7 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
         catalog = build_vendor_catalog(plan)
         presentation = build_vendor_presentation(plan)
     warning = build_connection_warning(plan)
+    hud = build_hud_effects(plan, one_liner(plan.image, symbols))
     hunt = build_keycard_hunt(plan)
     progression, stealth, failure = build_progression(plan)
     menus = build_menus(plan)
@@ -64,7 +66,7 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
         size=0, identity=identity, identity_address=Address(identity_address), hooks=hooks, wrench=wrench,
         mission_travel=travel, skins=skins, weapon_mods=mods, progression=progression, menus=menus,
         connection_warning=warning, keycard_hunt=hunt, mission_failure=failure, stealth=stealth,
-        vendor_catalog=catalog, presentation=presentation, hud=one_liner(plan.image, symbols))
+        vendor_catalog=catalog, presentation=presentation, native=native(plan.image, symbols), hud=hud)
     return [*plan.patches, *plan.arena.patches], layout
 
 

@@ -108,3 +108,30 @@ PROGRESSIVE_PLANET_ITEM_NAME: dict[str, str] = {
 CASE_NAME_TO_INFOBOT: dict[str, str] = {
     case.name: case.name for case in ALL_CASES
 }
+
+
+# The text IDs the native case menu and arena tables label each case with.
+CASE_LABELS = {
+    5636: SACCases.HIGH_TREEHOUSE,
+    **dict(zip(range(5606, 5611), (SACCases.MAX_SECURITY_CELLS, SACCases.THE_MESS_HALL,
+        SACCases.THE_EXERCISE_YARD, SACCases.THE_SHOWERS, SACCases.PRISON_BREAKOUT), strict=True)),
+    **dict(zip(range(5611, 5621), (SACCases.BOLTAIRE_MUSEUM, SACCases.ASYANICA_ROOFTOPS,
+        SACCases.AZCOTAL_ALLEY, SACCases.GONDOLA_ASCENT, SACCases.HIGH_ROLLERS_CASINO,
+        SACCases.VENANTONIO_LABS, SACCases.GALACTIC_BOLT_RESERVE,
+        SACCases.SPACESHIP_GRAVEYARD, SACCases.UNDERWATER_BUNKER, SACCases.KLUNKS_LAIR), strict=True)),
+    **dict(zip(range(5621, 5626), (SACCases.LARGER_THAN_LIFE, SACCases.SUCK_AND_JIVE,
+        SACCases.MADAM_BUTTERQWARK, SACCases.SAINT_QWARK, SACCases.A_FICTION_FULL_OF_DOLLARS), strict=True)),
+    **dict(zip(range(5626, 5629), (SACCases.ROOFTOP_DEATHTRAP, SACCases.INSIDE_THE_A_EYE,
+        SACCases.BULKHEAD_LOCK), strict=True)),
+    **dict(zip(range(5629, 5636), (SACCases.BOLTAIRE_GEM_WING, SACCases.COUNTESS_VILLA,
+        SACCases.GLACIARA_SKI_SLOPES, SACCases.HIGH_STAKES_ROOM, SACCases.VENANTONIO_CANALS,
+        SACCases.THE_QUASAR_FIELDS, SACCases.DAMS_EDGE_HYDRANO), strict=True)),
+}
+
+
+def resolve_owned_cases(received_names: list[str], *, planet_cases: dict[str, list[str]] | None = None) -> set[str]:
+    """Every case name the player currently has logical access to, derived from received item names alone."""
+    owned = {case for case, infobot in CASE_NAME_TO_INFOBOT.items() if infobot in received_names}
+    for planet, cases in (planet_cases or {}).items():
+        owned.update(cases[:received_names.count(PROGRESSIVE_PLANET_ITEM_NAME[planet])])
+    return owned

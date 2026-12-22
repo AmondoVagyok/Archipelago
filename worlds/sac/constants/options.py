@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+
 from .cheats import DEFAULT_TRAP_DURATION, TRAPS
 from .stealth import STEALTH_MAX_PER_CASE
 
@@ -177,7 +178,7 @@ class NGPlusOptions:
     RANGE_START = 0
     RANGE_END = 2
     DEFAULT = 0
-    
+
 @dataclass(frozen=True)
 class DeathLinkAmnestyOptions:
     RANGE_START = 0

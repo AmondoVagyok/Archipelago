@@ -1,13 +1,13 @@
 """Location hooks: gadget pickups and vendor purchases record a check in a flag table instead of granting the
 gadget, and an ownership table the client fills decides what Ratchet and Clank own when the level loads.
 """
-from worlds.sac.constants import EQUIPMENT, VENDOR_ITEMS, NativeFunctions, NativeGlobals, WeaponSlot
+from worlds.sac.constants import EQUIPMENT, VENDOR_ITEMS, Gadget, NativeFunctions, NativeGlobals, WeaponSlot
 from worlds.sac.constants.equipment import Source
 from worlds.sac.iso_patcher.toolchain import mips as m
 from worlds.sac.iso_patcher.toolchain.asm import MARKER, Patch, branch, check, jump, packed, words
 from worlds.sac.iso_patcher.toolchain.symbols import forbid, require
 
-from .level_plan import SLOT_COUNT, LevelPlan, entitlement_routine, flag_routine
+from .level_plan import LevelPlan, entitlement_routine, flag_routine
 from .native_layouts import triangle_storage
 
 PICKUP_LOCATIONS = {item.slot: item.location for item in EQUIPMENT if item.source == Source.PICKUP}
@@ -21,9 +21,9 @@ EQUIPMENT_ONLY_LIMIT = 152
 
 
 def _flags(locations, default=0):
-    flags = bytearray([default] * SLOT_COUNT)
+    flags = bytearray([default] * Gadget.COUNT)
     for slot in locations:
-        if not 0 <= slot < SLOT_COUNT:
+        if not 0 <= slot < Gadget.COUNT:
             raise ValueError("Gadget ids must be between 0 and 39")
         flags[slot] = UNCHECKED
     return flags

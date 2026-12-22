@@ -16,7 +16,6 @@ from .features import (
     ReceivedItemsMixin,
     RingLinkCommands,
     RingLinkMixin,
-    StealthMixin,
     TrapLinkCommands,
     TrapLinkMixin,
     VendorScoutMixin,
@@ -45,7 +44,6 @@ class SACContext(
     VendorScoutMixin,
     MenuStatusMixin,
     BoltRewardsMixin,
-    StealthMixin,
     CommonContext,
 ):
     game = GAME_NAME

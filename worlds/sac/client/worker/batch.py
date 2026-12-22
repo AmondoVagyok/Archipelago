@@ -51,10 +51,14 @@ class TickBatch:
     def read_int32(self, address: int) -> int:
         return self.batch_read([(4, address)])[0]
 
+    def read_blocks(self, spans: list[tuple[int, int]]) -> list[bytes]:
+        """The bytes of every (address, length) span, in one request."""
+        pieces = [Pine._chunks(address, length) for address, length in spans]
+        values = iter(self.batch_read([chunk for chunks in pieces for chunk in chunks]))
+        return [b"".join(next(values).to_bytes(size, "little") for size, _ in chunks) for chunks in pieces]
+
     def read_bytes(self, address: int, length: int) -> bytes:
-        chunks = Pine._chunks(address, length)
-        values = self.batch_read(chunks)
-        return b"".join(value.to_bytes(size, "little") for (size, _), value in zip(chunks, values, strict=True))
+        return self.read_blocks([(address, length)])[0]
 
     def write_int8(self, address: int, value: int) -> None:
         self.queue(1, address, Pine.to_bytes(value, 1))

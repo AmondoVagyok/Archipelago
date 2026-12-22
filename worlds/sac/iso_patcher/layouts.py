@@ -58,6 +58,7 @@ class HudLayout:
     right: Address
     screen: Address
     palette: Address
+    opening: Address | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -159,6 +160,37 @@ class StealthLayout:
 
 
 @dataclass(frozen=True, kw_only=True)
+class DeathStatesLayout:
+    """Where the operative's dying state is kept, at `offset` into the player.
+
+    Ratchet keeps a state number; Clank a State object, trusted only if its vtable is in `states`,
+    with `deaths` naming the vtables that mean a death.
+    """
+    kind: str
+    offset: int
+    deaths: dict[str, Address]
+    states: frozenset[Address]
+
+
+@dataclass(frozen=True, kw_only=True)
+class NativeLayout:
+    """Retail globals the client reads, decoded and checked from the module's code when the ISO is built."""
+    global_flags_pointer: Address
+    mission_list: Address
+    pause_screen: Address
+    case_menu_child: Address
+    case_menu_parent: Address
+    vendor_header: Address
+    player_pointer: Address
+    death_states: DeathStatesLayout | None
+    cheat_root_pointer: Address
+    switching_timer: Address
+    nanotech_tables: dict[str, Address]
+    nanotech_caps: dict[str, Address]
+    max_health: Address
+
+
+@dataclass(frozen=True, kw_only=True)
 class FrontendLayout:
     size: int
     identity: bytes
@@ -184,6 +216,7 @@ class LevelLayout:
     stealth: StealthLayout | None
     vendor_catalog: VendorCatalogLayout | None
     presentation: PresentationLayout | None
+    native: NativeLayout
     hud: HudLayout | None = None
 
     @property
@@ -302,9 +335,6 @@ def load(data: dict) -> RuntimeBuild:
         size = record.get("size") if isinstance(record, dict) else None
         if type(size) is not int or size <= HEADER_SIZE:
             raise ValueError(f"Invalid {layout_type.__name__} size")
-        # Earlier builds did not export the native HUD addresses.
-        if layout_type is LevelLayout and "hud" not in record:
-            record = dict(record, hud=None)
         return _walk(record, layout_type, address=_check_address(size), code=_load_code(size), dump=False)
 
     levels = data.get("levels") if isinstance(data, dict) else None

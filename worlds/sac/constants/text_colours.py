@@ -32,7 +32,7 @@ class SacColours(IntEnum):
 
     def _check_ascii(self, text: str | bytes) -> bytes:
         return text.encode("ascii") if isinstance(text, str) else text
-    
+
     def wrap(self, text: str | bytes, reset: bool = True) -> bytes:
         """`text` in this colour, then back to white if `reset` is True."""
         body = self._check_ascii(text)

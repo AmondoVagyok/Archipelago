@@ -6,7 +6,7 @@
 """
 import struct
 
-from worlds.sac.constants import NativeFunctions, NativeGlobals, WeaponSlot
+from worlds.sac.constants import Gadget, NativeFunctions, NativeGlobals
 from worlds.sac.iso_patcher.layouts import Address, MissionFailureLayout, ProgressionLayout, StealthLayout
 from worlds.sac.iso_patcher.toolchain.asm import Patch, jump, packed
 from worlds.sac.iso_patcher.toolchain.mips import (
@@ -41,7 +41,6 @@ from .stealth import build_stealth
 from .titan_vendor import build_titan_price
 
 TREEHOUSE_MODULE = 31
-WEAPON_SLOTS = max(WeaponSlot) + 1
 # The challenge level a fresh ISO starts at, before the client writes the seed's.
 INITIAL_CHALLENGE_LEVEL = 2
 XP_ENTRY = (0x27BDFFB0, 0xFFB30028)
@@ -52,9 +51,9 @@ def manual_xp_guard(base, caps, tail, allocate):
     # MOVZ picks between the game's XP code and returning straight away.
     # Either way the delay slot returns 0.
     continuation = allocate(packed([
-        lui(T1, hi(base + 0x5C)),
+        lui(T1, hi(base + Gadget.LEVEL)),
         addu(T0, T0, T1),
-        lw(T1, lo(base + 0x5C), T0),
+        lw(T1, lo(base + Gadget.LEVEL), T0),
         addiu(T1, T1, 1),
         sltu(T0, T1, T2),
         *li32(T1, tail),
@@ -63,12 +62,12 @@ def manual_xp_guard(base, caps, tail, allocate):
         addu(V0, ZERO, ZERO),
     ]))
     return packed([
-        sltiu(T0, A0, WEAPON_SLOTS),
+        sltiu(T0, A0, Gadget.COUNT),
         beq(T0, ZERO, 9),
         *li32(T0, caps),
         addu(T0, T0, A0),
         lbu(T2, 0, T0),
-        addiu(T1, ZERO, 0x74),
+        addiu(T1, ZERO, Gadget.STRIDE),
         (A0 << 21) | (T1 << 16) | 0x19,  # multu a0,t1
         (T0 << 11) | 0x12,  # mflo t0
         jump(continuation),
@@ -166,7 +165,7 @@ def build_progression(plan: LevelPlan) -> tuple[ProgressionLayout, StealthLayout
         original = image.read(xp, 8)
         if original != packed(XP_ENTRY):
             raise RuntimeError("Weapon XP entry changed")
-        caps = arena.allocate(bytes(WEAPON_SLOTS))
+        caps = arena.allocate(bytes(Gadget.COUNT))
         tail = arena.allocate(resume(original, xp))
         guard = arena.allocate(manual_xp_guard(base, caps, tail, arena.allocate))
         plan.patches.append(Patch(xp, original, packed([jump(guard), 0])))

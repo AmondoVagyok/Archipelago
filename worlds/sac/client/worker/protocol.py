@@ -12,15 +12,14 @@ class Command(StrEnum):
     UPDATE_SETTINGS = "update_settings"
     AP_DISCONNECTED = "ap_disconnected"
     LOAD_BOLTS = "load_bolts"
-    LOAD_STEALTH = "load_stealth"
     RESET_TRAPS = "reset_traps"
     SAC_INFO = "sac_info"
 
 
 CONNECTION_COMMANDS = frozenset({
-    Command.CONNECT, 
-    Command.CONNECTION_STATE, 
-    Command.DISCONNECT, 
+    Command.CONNECT,
+    Command.CONNECTION_STATE,
+    Command.DISCONNECT,
     Command.SHUTDOWN,
 })
 
@@ -36,7 +35,6 @@ class Event(StrEnum):
     GOAL = "goal"
     DEATH = "death"
     BOLTS = "bolts"
-    STEALTH = "stealth"
 
 
 @dataclass(frozen=True)

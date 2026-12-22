@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class SACOperatives:
     RATCHET = "Ratchet"
@@ -10,8 +11,8 @@ class SACOperatives:
 
 
 OPTIONAL_OPERATIVES: tuple[str, ...] = (
-    SACOperatives.RATCHET, 
-    SACOperatives.QWARK, 
-    SACOperatives.GADGETBOTS, 
+    SACOperatives.RATCHET,
+    SACOperatives.QWARK,
+    SACOperatives.GADGETBOTS,
     SACOperatives.SPECIAL_MISSIONS,
 )

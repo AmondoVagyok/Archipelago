@@ -1,14 +1,10 @@
 from dataclasses import dataclass, field
 
+from worlds.sac.constants import Gadget
 from worlds.sac.iso_patcher.toolchain import mips as m
 from worlds.sac.iso_patcher.toolchain.asm import Patch, jump, packed
 from worlds.sac.iso_patcher.toolchain.image import ModuleImage
 from worlds.sac.iso_patcher.toolchain.module_arena import ModuleArena
-
-GADGET_STRIDE = 0x74
-GADGET_OWNED_OFFSET = 0x70
-# Gadget slots the location and ownership tables cover.
-SLOT_COUNT = 40
 
 
 @dataclass
@@ -50,9 +46,9 @@ def flag_routine(*, table: int, fallback: int, record: bool) -> bytes:
     A table byte of 0 falls back to the native routine; otherwise the getter returns byte - 1 and the setter
     stores 2 (checked).
     """
-    _check_range("table", table, SLOT_COUNT, aligned=False)
+    _check_range("table", table, Gadget.COUNT, aligned=False)
     _check_range("fallback", fallback, 4)
-    asm = m.Assembler(m.sltiu(m.V0, m.A0, SLOT_COUNT))
+    asm = m.Assembler(m.sltiu(m.V0, m.A0, Gadget.COUNT))
     asm.branch(m.beq(m.V0, m.ZERO, 0), "native", delay=0)
     asm.emit(*m.li32(m.T0, table), m.addu(m.T0, m.T0, m.A0), m.lbu(m.V0, 0, m.T0))
     asm.branch(m.beq(m.V0, m.ZERO, 0), "native", delay=0)
@@ -65,10 +61,10 @@ def flag_routine(*, table: int, fallback: int, record: bool) -> bytes:
 
 def entitlement_routine(*, table: int, gadget_base: int, fallback: int) -> bytes:
     """Copy AP ownership from `table` into the gadget list, then continue into the game's object init."""
-    _check_range("entitlement table", table, SLOT_COUNT + 1, aligned=False)
-    _check_range("gadget list", gadget_base, SLOT_COUNT * GADGET_STRIDE)
+    _check_range("entitlement table", table, Gadget.COUNT + 1, aligned=False)
+    _check_range("gadget list", gadget_base, Gadget.COUNT * Gadget.STRIDE)
     _check_range("object init", fallback, 4)
-    owned = gadget_base + GADGET_OWNED_OFFSET
+    owned = gadget_base + Gadget.OWNED
     return packed([
         *m.li32(m.T0, table),
         *m.li32(m.T1, owned),
@@ -77,7 +73,7 @@ def entitlement_routine(*, table: int, gadget_base: int, fallback: int) -> bytes
         m.beq(m.T3, m.ZERO, 2), m.addiu(m.T3, m.T3, -1),  # unmanaged slots skip the store
         m.sw(m.T3, 0, m.T1),
         m.addiu(m.T0, m.T0, 1),
-        m.bne(m.T0, m.T2, -6), m.addiu(m.T1, m.T1, GADGET_STRIDE),
+        m.bne(m.T0, m.T2, -6), m.addiu(m.T1, m.T1, Gadget.STRIDE),
         m.lbu(m.T3, 0, m.T0), m.addiu(m.T3, m.T3, 1), m.sb(m.T3, 0, m.T0),  # invocation counter
         jump(fallback), 0,
     ])

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from worlds.sac.constants import VENDOR_ITEMS, WEAPON_MODS, WEAPONS
-from worlds.sac.core.menu_rewards import CHALLENGES
+from worlds.sac.core.patches.menu_rewards import CHALLENGES
 
 
 @dataclass(frozen=True)

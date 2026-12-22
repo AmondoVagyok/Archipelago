@@ -1,9 +1,7 @@
-"""Win counters are resolved at runtime from the native arena table, which lists
-each case's five prison challenges followed by its Treehouse challenge.
-"""
 from dataclasses import dataclass
 
 from .planets import SACCases
+from .types import GlobalFlag
 
 
 @dataclass(frozen=True)
@@ -82,4 +80,20 @@ TREEHOUSE_CHALLENGES = {
     SACCases.THE_EXERCISE_YARD: _TREEHOUSE_PREFIX + "Overkill",
     SACCases.THE_SHOWERS: _TREEHOUSE_PREFIX + "Wet",
     SACCases.PRISON_BREAKOUT: _TREEHOUSE_PREFIX + "B - Mine?",
+}
+
+# The native arena table gives each case a run of global flags: its five prison challenges, then its Treehouse one.
+# The ISO build checks every module's table still matches.
+ARENA_FLAG_BASES = {
+    SACCases.MAX_SECURITY_CELLS: 84,
+    SACCases.THE_MESS_HALL: 92,
+    SACCases.THE_EXERCISE_YARD: 100,
+    SACCases.THE_SHOWERS: 108,
+    SACCases.PRISON_BREAKOUT: 116,
+}
+
+RATCHET_CHALLENGE_FLAGS = {
+    name: GlobalFlag(base + i, 0xFF)
+    for case, base in ARENA_FLAG_BASES.items()
+    for i, name in enumerate((*RATCHET_CHALLENGES_BY_CASE[case], TREEHOUSE_CHALLENGES[case]))
 }

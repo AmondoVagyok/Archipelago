@@ -1,9 +1,14 @@
-from worlds.sac.constants import MOD_WEAPON, WEAPON_MODS, GameState, enabled_challenge_mods, enabled_mods
+from worlds.sac.constants import (
+    EE_END,
+    EE_START,
+    MOD_WEAPON,
+    WEAPON_MODS,
+    Gadget,
+    GameState,
+    enabled_challenge_mods,
+    enabled_mods,
+)
 from worlds.sac.iso_patcher.layouts import WeaponModsLayout
-
-WEAPON_SIZE = 0x74
-MOD_DEFINITIONS = 0x30
-MOD_OWNED = 0x68
 
 
 class WeaponMods:
@@ -30,12 +35,12 @@ class WeaponMods:
     def sync(self) -> None:
         if self.active is None or self.layout is None:
             return
-        bases = [self.layout.base + MOD_WEAPON[mod.name].slot * WEAPON_SIZE for mod in WEAPON_MODS]
+        bases = [self.layout.base + MOD_WEAPON[mod.name].slot * Gadget.STRIDE for mod in WEAPON_MODS]
         definitions = [] if self.validated else [
             address for mod, base in zip(WEAPON_MODS, bases, strict=True)
-            for address in (self.layout.mod_list + mod.mod_id * 4, base + MOD_DEFINITIONS + mod.slot * 4)
+            for address in (self.layout.mod_list + mod.mod_id * 4, base + Gadget.MOD_DEFINITIONS + mod.slot * 4)
         ]
-        owned = [base + MOD_OWNED + mod.slot for mod, base in zip(WEAPON_MODS, bases, strict=True)]
+        owned = [base + Gadget.MOD_OWNED + mod.slot for mod, base in zip(WEAPON_MODS, bases, strict=True)]
         values = self.pine.batch_read([
             *((4, address) for address in (GameState.CURRENT_MODULE, GameState.REQUESTED_MODULE, GameState.STATE)),
             *((4, address) for address in definitions),
@@ -47,7 +52,7 @@ class WeaponMods:
             return
         if not self.validated:
             for mod, definition, slot in zip(WEAPON_MODS, found[::2], found[1::2], strict=True):
-                if not 0x100000 <= definition < 0x2000000 or slot != definition:
+                if not EE_START <= definition < EE_END or slot != definition:
                     raise RuntimeError(f"Native mod catalog changed: {mod.name}")
             self.validated = True
         writes = [(address, desired) for mod, address, value in zip(WEAPON_MODS, owned, current, strict=True)
