@@ -40,6 +40,7 @@ from .equipment import (
 from .cutscenes import CUTSCENE_FLAGS, SACCutsceneLocations
 from .filler import ALL_FILLER, NANOTECH_XP_PERCENT, WEAPON_XP_PERCENT, SACFiller
 from .gadgetbot_challenges import GADGETBOT_CHALLENGE_FLAGS, SACGadgetbotChallengeLocations
+from .game_state import GameState, ResidentLoader
 from .keycards import KEYCARD_BITS, KEYCARD_ITEMS, SACKeycardLocations
 from .missions import (
     CHAPTER_ENTRIES,
@@ -60,8 +61,8 @@ from .nanotech import (
     ratchet_nanotech_levels,
     ratchet_nanotech_location_name,
 )
-from .native_functions import DebugDrawFunctions, NativeFunctions
-from .native_modules import CASE_MODULES
+from .native_functions import DebugDrawFunctions, NativeFunctions, NativeGlobals
+from .native_modules import CASE_MODULES, OMNI_KEY_CASES, OMNI_KEY_MODULES, VENDOR_MODULES
 from .operatives import OPTIONAL_OPERATIVES, SACOperatives
 from .pickups import SACPickups
 from .planets import (
@@ -104,7 +105,8 @@ from .skins import (
 )
 from .special_challenges import SPECIAL_CHALLENGE_FLAGS, SACSpecialChallengeLocations
 from .stealth import STEALTH_CASES, STEALTH_MAX_PER_CASE, stealth_check_count, stealth_location_name
-from .text_colours import SacColours, item_colour
+from .text_box import MULTI_LINE, SINGLE_LINE, TextBox
+from .text_colours import SacBackgroundColours, SacColours, item_colour
 from .titanium_bolts import SACTitaniumBoltLocations
 from .types import EventFlag
 from .vendor import SACVendor
@@ -158,6 +160,8 @@ __all__ = [
     "MISSION_CUTSCENE_GATES",
     "MISSION_NAMES",
     "NATIVE_FINISH_CASES",
+    "OMNI_KEY_CASES",
+    "OMNI_KEY_MODULES",
     "OPERATIVE_NAMES",
     "OPTIONAL_OPERATIVES",
     "PLANET_NAMES",
@@ -190,6 +194,7 @@ __all__ = [
     "VENDOR_CASES",
     "VENDOR_ROW_CASES",
     "VENDOR_ITEMS",
+    "VENDOR_MODULES",
     "WEAPON_MODS",
     "WEAPONS",
     "WEAPONS_BY_PROGRESSIVE",
@@ -200,7 +205,14 @@ __all__ = [
     "EventFlag",
     "MissionFlag",
     "NativeFunctions",
+    "NativeGlobals",
+    "GameState",
+    "ResidentLoader",
     "SACAlienCodeLocations",
+    "MULTI_LINE",
+    "SINGLE_LINE",
+    "SacBackgroundColours",
+    "TextBox",
     "SacColours",
     "SACCases",
     "SACCheats",

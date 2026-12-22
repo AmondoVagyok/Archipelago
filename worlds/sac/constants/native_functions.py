@@ -5,6 +5,11 @@ class DebugDrawFunctions:
     PRINT_OUTLINE_TEXT = "DEBUGDRAW_PrintOutlineText__FiiUiUie"
 
 
+class NativeGlobals:
+    GADGET_LIST = "GADGET_g_GadgetList"
+    MOD_LIST = "GADGET_g_ModList"
+
+
 class NativeFunctions:
     ARENA_GET_LEVEL_TO_LOAD = "Arena_GetLevelToLoad__Fv"
     GADGET_GET_CURRENT_POWER_LEVEL = "GADGET_GetCurrentPowerLevel__FUi"

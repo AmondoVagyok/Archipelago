@@ -1,4 +1,5 @@
 from .planets import SACCases
+from .vendor_unlocks import AGENCY_VENDORS_BY_CASE
 
 CASE_MODULES = {
     SACCases.BOLTAIRE_MUSEUM: 1,
@@ -33,3 +34,16 @@ CASE_MODULES = {
     SACCases.KLUNKS_LAIR: 30,
     SACCases.HIGH_TREEHOUSE: 31
 }
+
+# Cases whose level has an Omni-Key lock.
+OMNI_KEY_CASES = (
+    SACCases.ASYANICA_ROOFTOPS,
+    SACCases.GONDOLA_ASCENT,
+    SACCases.HIGH_ROLLERS_CASINO,
+    SACCases.VENANTONIO_LABS,
+    SACCases.GALACTIC_BOLT_RESERVE,
+    SACCases.SPACESHIP_GRAVEYARD,
+    SACCases.UNDERWATER_BUNKER,
+)
+OMNI_KEY_MODULES = frozenset(CASE_MODULES[case] for case in OMNI_KEY_CASES)
+VENDOR_MODULES = frozenset(CASE_MODULES[case] for case in AGENCY_VENDORS_BY_CASE)

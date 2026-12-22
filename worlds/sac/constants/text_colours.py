@@ -37,7 +37,21 @@ class SacColours(IntEnum):
         """`text` in this colour, then back to white if `reset` is True."""
         body = self._check_ascii(text)
         return self.code + body + (SacColours.WHITE.code if reset else b"")
-    
+
+
+class SacBackgroundColours(IntEnum):
+    """Dark HUD fills in native 0xAABBGGRR format, with alpha 0x60."""
+
+    RED = 0x60101040
+    BLUE = 0x60201810
+    GREEN = 0x60104010
+    ORANGE = 0x60082850
+    LIGHT_PURPLE = 0x60502848
+    TEAL = 0x60383808
+    PURPLE = 0x60401040
+    BROWN = 0x600C2038
+    WHITE = 0x60484848
+    YELLOW = 0x60084048
 
 
 def item_colour(flags: int) -> SacColours:
