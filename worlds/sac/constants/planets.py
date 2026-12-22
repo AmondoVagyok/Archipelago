@@ -46,7 +46,7 @@ class SACCases:
     THE_QUASAR_FIELDS = "Case File (Special Missions): The Quasar Fields"
     PRISON_BREAKOUT = "Case File (Ratchet): Prison Breakout!"
     DAMS_EDGE_HYDRANO = "Case File (Special Missions): Dam's Edge, Hydrano"
-    A_FICTION_FULL_OF_DOLLARS = "Case File (Qwark): A Fiction Full Of Dollars"
+    A_FICTION_FULL_OF_DOLLARS = "Case File (Qwark): A Fictionful of Dollars!"
     BULKHEAD_LOCK = "Case File (Gadgetbots): Bulkhead Lock"
     UNDERWATER_BUNKER = "Case File (Clank): Underwater Bunker"
     KLUNKS_LAIR = "Case File (Clank): Klunk's Lair"
