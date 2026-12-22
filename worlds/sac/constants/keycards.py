@@ -8,6 +8,13 @@ class SACKeycardLocations:
     YELLOW_KEYCARD = "Spaceship Graveyard (Qwark) - Saint Qwark: Yellow Keycard before Cannon Save"
 
 
+@dataclass(frozen=True)
+class SACKeycards:
+    RED = "Red Keycard"
+    BLUE = "Blue Keycard"
+    YELLOW = "Yellow Keycard"
+
+
 KEYCARD_BITS: dict[str, int] = {
     SACKeycardLocations.RED_KEYCARD: 0,
     SACKeycardLocations.BLUE_KEYCARD: 1,
@@ -16,7 +23,7 @@ KEYCARD_BITS: dict[str, int] = {
 
 
 KEYCARD_ITEMS: dict[str, int] = {
-    "Red Keycard": 0,
-    "Blue Keycard": 1,
-    "Yellow Keycard": 2,
+    SACKeycards.RED: 0,
+    SACKeycards.BLUE: 1,
+    SACKeycards.YELLOW: 2,
 }
