@@ -4,7 +4,7 @@ import traceback
 from worlds.sac.client.constants import DEFAULT_PINE_PORT, GAME_ID, GAME_NAME
 from worlds.sac.client.other_ratchet_games import GAME_ID_TO_OTHER_RATCHET
 from worlds.sac.client.vendor_scouts import VendorScouts
-from worlds.sac.constants import CASE_ID_TO_CASE, GameState, ResidentLoader
+from worlds.sac.constants import CASE_ID_TO_CASE, GameState, ResidentLoader, SACOperatives
 from worlds.sac.constants.options import GoalOptions, MissionsOptions
 from worlds.sac.core import Core
 from worlds.sac.core.patches.identity import WrongPatchedGame
@@ -56,7 +56,8 @@ class GameRuntime:
         self.core.vendor_rewards.scouts = self.scouts
         self.core.wire(
             send_location=self.location,
-            send_deathlink=lambda cause: self.event(Event.DEATH, {"cause": cause, "planet": self._planet_name()}),
+            send_deathlink=lambda cause: self.event(Event.DEATH, {"cause": cause, "planet": self._planet_name(),
+                                                                 "operative": self._operative_name()}),
             death_amnesty=lambda: self.data["death_link_amnesty"],
             death_link_enabled=lambda: bool(self.data["death_link"]),
             on_goal=lambda: self.event(Event.GOAL, None),
@@ -70,6 +71,16 @@ class GameRuntime:
     def _planet_name(self):
         case = CASE_ID_TO_CASE.get(self.core.module)
         return case.planet if case else None
+
+    def _operative_name(self):
+        """Who died: the character whose death state was read, else the case's operative."""
+        layout = self.core.layout
+        if layout is not None and layout.native.death_states is not None:
+            return layout.native.death_states.kind
+        case = CASE_ID_TO_CASE.get(self.core.module)
+        if case is None or case.operative == SACOperatives.SPECIAL_MISSIONS:
+            return None
+        return case.operative
 
     def location(self, name):
         if name in self.allowed:

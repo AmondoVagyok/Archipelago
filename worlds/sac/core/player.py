@@ -2,7 +2,7 @@ import math
 import struct
 
 from worlds.sac.constants import Player, ee_pointer
-from worlds.sac.constants.deathlink import CLANK_DEATHS
+from worlds.sac.constants.deathlink import CLANK_DEATHS, DeathCause
 from worlds.sac.iso_patcher.layouts import NativeLayout
 
 
@@ -38,9 +38,8 @@ class ActivePlayer:
             state = struct.unpack("<h", self.pine.read_bytes(player + self.state_offset, 2))[0]
             if not 0 <= state < 0x4D:
                 return None
-            # Ratchet's death states aren't mapped to causes yet, so report the raw state.
-            cause = f"died (Ratchet state 0x{state:02X})" if 0x22 <= state <= 0x2C else None
-            return player, cause
+            # Ratchet's death states aren't mapped to individual causes yet.
+            return player, DeathCause.DIED if 0x22 <= state <= 0x2C else None
         state = self.pine.read_int32(player + self.state_offset)
         if not ee_pointer(state, 12):
             return None

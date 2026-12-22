@@ -13,7 +13,7 @@ from worlds.sac.constants import (
     ResidentLoader,
     VendorRow,
 )
-from worlds.sac.constants.deathlink import CLANK_DEATHS, MISSION_FAILURE
+from worlds.sac.constants.deathlink import CLANK_DEATHS, DeathCause
 from worlds.sac.core.inventories.vendor import VendorState
 from worlds.sac.core.patches.identity import WrongPatchedGame
 from worlds.sac.core.player import ActivePlayer
@@ -65,7 +65,7 @@ class ActivePlayerTests(unittest.TestCase):
         self.player.bind(native(death_states=layout))
         self.memory.write_int32(0x101000 + Player.CLANK_STATE, 0x102000)
         self.memory.write_int32(0x102008, deaths["_vt$11MissionFail"])
-        self.assertEqual(self.player.death_state_sample(), (0x101000, MISSION_FAILURE))
+        self.assertEqual(self.player.death_state_sample(), (0x101000, DeathCause.MISSION_FAILURE))
         self.memory.write_int32(0x102008, 0x105000)
         self.assertEqual(self.player.death_state_sample(), (0x101000, None))
         self.memory.write_int32(0x102008, 0x106000)

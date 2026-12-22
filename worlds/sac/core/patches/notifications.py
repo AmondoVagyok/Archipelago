@@ -15,36 +15,33 @@ HINT = SacBackgroundColours.BLUE
 URGENT = SacBackgroundColours.RED
 
 
-def _clean(value, limit):
-    value = "".join(c if 32 <= ord(c) < 127 else "?" for c in str(value))
-    return (value[:limit - 3] + "...") if len(value) > limit else value
-
-
-def _item_text(verb, item, preposition, player, flags):
-    return (verb + b" " + item_colour(flags).wrap(_clean(item, 45)) + b" "
-            + preposition + b" " + SacColours.ORANGE.wrap(_clean(player, 30), reset=False))
+# Only sanitised here: the text box fits and truncates the whole message to its bounds.
+def _clean(value):
+    return "".join(c if 32 <= ord(c) < 127 else "?" for c in str(value))
 
 
 def receipt_text(item, sender, flags=0):
-    return _item_text(b"Received", item, b"from", sender, flags)
+    return (b"Received " + item_colour(flags).wrap(_clean(item)) + b" from "
+            + SacColours.ORANGE.wrap(_clean(sender), reset=False))
 
 
 def sent_text(item, receiver, flags=0):
-    return _item_text(b"Sent", item, b"to", receiver, flags)
+    return (b"Sent " + item_colour(flags).wrap(_clean(item)) + b" to "
+            + SacColours.ORANGE.wrap(_clean(receiver), reset=False))
 
 
 def death_text(source, cause):
-    return (b"DeathLink from " + SacColours.ORANGE.wrap(_clean(source, 30)) + b": "
-            + SacColours.RED.wrap(_clean(cause, 45), reset=False))
+    return (b"DeathLink from " + SacColours.ORANGE.wrap(_clean(source)) + b": "
+            + SacColours.RED.wrap(_clean(cause), reset=False))
 
 
 def death_sent_text(cause):
-    return b"DeathLink sent: " + SacColours.RED.wrap(_clean(cause, 45), reset=False)
+    return b"DeathLink sent: " + SacColours.RED.wrap(_clean(cause), reset=False)
 
 
 def hint_text(item, receiver, location, flags=0):
-    return (b"Hint: " + item_colour(flags).wrap(_clean(item, 45)) + b" for "
-            + SacColours.BLUE.wrap(_clean(receiver, 30)) + b" at " + _clean(location, 60).encode())
+    return (b"Hint: " + item_colour(flags).wrap(_clean(item)) + b" for "
+            + SacColours.BLUE.wrap(_clean(receiver)) + b" at " + _clean(location).encode())
 
 
 class ItemNotifications:

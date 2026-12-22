@@ -1,5 +1,6 @@
 from Options import Choice, OptionCounter, Range
 from worlds.sac.constants.options import SkillPointsOptions, RandomSkillPointsOptions
+from worlds.sac.constants.skillpoints import SKILL_POINTS_BY_NAME
 
 class SkillPoints(Choice):
     """
@@ -26,11 +27,7 @@ class PickAndMixSkillPoints(OptionCounter):
     display_name = "Pick And Mix Skill Points"
     min = 0
     max = 1
-    valid_keys = [
-        "Skill Point 1",
-        "Skill Point 2",
-        "Skill Point 3",
-    ]
+    valid_keys = list(SKILL_POINTS_BY_NAME)
     default= dict.fromkeys(valid_keys, 1)
 
 class RandomSkillPoints(Range):

@@ -2,7 +2,13 @@ import struct
 from collections import Counter
 
 from worlds.sac.constants import PROGRESSIVE_CHALLENGE_MODE, WEAPONS_BY_PROGRESSIVE, Gadget, GameState, Save, ee_pointer
-from worlds.sac.constants.options import ProgressiveWeaponsOptions, WeaponLevelChecksOptions
+from worlds.sac.constants.options import (
+    BoltMultiplierOptions,
+    NanotechMultiplierOptions,
+    ProgressiveWeaponsOptions,
+    WeaponExpMultiplierOptions,
+    WeaponLevelChecksOptions,
+)
 from worlds.sac.core.iso_helpers import GAME_STATE
 from worlds.sac.iso_patcher.layouts import ProgressionLayout
 
@@ -40,18 +46,19 @@ class Progression:
         self.check_mode = int(data.get("weapon_level_checks", WeaponLevelChecksOptions.OFF))
         if self.check_mode not in range(WeaponLevelChecksOptions.OFF, WeaponLevelChecksOptions.ALL + 1):
             raise ValueError("weapon_level_checks must be between 0 and 4")
-        self.nanotech_checks_enabled = bool(data.get("nanotech_checks", False))
+        self.nanotech_checks_enabled = bool(data.get("clank_nanotech_checks", False))
         self.ratchet_nanotech_checks_enabled = bool(data.get("ratchet_nanotech_checks", False))
         self.max_challenge_mode = int(data.get("ng_plus", 0))
         if self.max_challenge_mode not in (0, 1, 2):
             raise ValueError("ng_plus must be between 0 and 2")
         self.progressive_challenge_mode = bool(data.get("progressive_challenge_mode", False))
         self.ng_plus = 0 if self.progressive_challenge_mode else self.max_challenge_mode
-        for attr, key in (("weapon_xp", "weapon_xp_multiplier"), ("health_xp", "health_xp_multiplier"),
-                          ("bolts", "bolt_multiplier")):
+        for attr, key, bounds in (("weapon_xp", "weapon_exp_multiplier", WeaponExpMultiplierOptions),
+                                  ("health_xp", "nanotech_multiplier", NanotechMultiplierOptions),
+                                  ("bolts", "bolt_multiplier", BoltMultiplierOptions)):
             value = int(data.get(key, 1))
-            if not 1 <= value <= 10:
-                raise ValueError(f"{key} must be between 1 and 10")
+            if not bounds.RANGE_START <= value <= bounds.RANGE_END:
+                raise ValueError(f"{key} must be between {bounds.RANGE_START} and {bounds.RANGE_END}")
             setattr(self, attr, value)
 
     def receive(self, names):

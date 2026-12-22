@@ -52,9 +52,3 @@ class TrapLink(Toggle):
     Share traps with other players, check the docs for what traps are mapped to eachother, cause chaos with other trap link players
     """
     display_name = "TrapLink"
-
-class EnergyLink(Toggle):
-    """
-    Enables or disables EnergyLink with other games. Energy is bolts in secret agent clank, this is the same as Ringlink at the moment.
-    """
-    display_name = "EnergyLink"

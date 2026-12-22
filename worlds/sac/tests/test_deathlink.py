@@ -2,8 +2,7 @@
 import unittest
 from unittest.mock import Mock, call
 
-from worlds.sac.client.death_messages import death_message
-from worlds.sac.constants.deathlink import MISSION_FAILURE
+from worlds.sac.constants.deathlink import DEATH_MESSAGES, DeathCause
 from worlds.sac.core.deathlink import DeathTracker
 from worlds.sac.iso_patcher.layouts import Address, Code, MissionFailureLayout
 
@@ -21,13 +20,13 @@ class DeathTrackerTests(unittest.TestCase):
         self.pine.read_int32.return_value = 0
 
     def test_failure_wins_over_animation_and_restart(self):
-        self.player.death_state_sample.return_value = (1, "drowned")
+        self.player.death_state_sample.return_value = (1, DeathCause.DROWNED)
         self.pine.read_int32.return_value = 0x108
         self.assertTrue(self.tracker.check_failure())
         self.assertFalse(self.tracker.poll())
         self.pine.read_int32.return_value = 0x104
         self.assertFalse(self.tracker.check_failure())
-        self.tracker.on_death.assert_called_once_with(MISSION_FAILURE)
+        self.tracker.on_death.assert_called_once_with(DeathCause.MISSION_FAILURE)
         self.player.death_state_sample.assert_not_called()
 
     def test_retry_without_module_reload(self):
@@ -35,7 +34,7 @@ class DeathTrackerTests(unittest.TestCase):
             self.pine.read_int32.return_value = value
             self.tracker.poll()
         self.tracker.on_respawn.assert_called_once()
-        self.assertEqual(self.tracker.on_death.call_args_list, [call(MISSION_FAILURE)] * 2)
+        self.assertEqual(self.tracker.on_death.call_args_list, [call(DeathCause.MISSION_FAILURE)] * 2)
 
     def test_unbind_does_not_read_old_level(self):
         self.tracker.bind(None)
@@ -53,20 +52,24 @@ class DeathTrackerTests(unittest.TestCase):
         self.tracker.on_respawn.assert_called_once()
 
     def test_player_failure_without_latch(self):
-        self.player.death_state_sample.return_value = (1, MISSION_FAILURE)
+        self.player.death_state_sample.return_value = (1, DeathCause.MISSION_FAILURE)
         self.assertTrue(self.tracker.poll())
-        self.tracker.on_death.assert_called_once_with(MISSION_FAILURE)
+        self.tracker.on_death.assert_called_once_with(DeathCause.MISSION_FAILURE)
 
     def test_ordinary_death(self):
         self.pine.read_int32.return_value = 0x104
-        self.player.death_state_sample.return_value = (1, "drowned")
+        self.player.death_state_sample.return_value = (1, DeathCause.DROWNED)
         self.tracker.poll()
         self.tracker.on_death.assert_called_once_with("drowned")
 
     def test_client_wording(self):
-        self.assertEqual(death_message("Niall", "Boltaire", MISSION_FAILURE), "Niall failed a mission on Boltaire.")
-        self.assertEqual(death_message("Niall", "Boltaire", "drowned"), "Niall drowned on Boltaire.")
-        self.assertEqual(death_message("Niall", "Boltaire", None), "Niall died on Boltaire.")
+        for cause in DeathCause:
+            options = {template.format(player="Niall", planet="Boltaire", operative="Clank")
+                       for template in DEATH_MESSAGES[cause]}
+            for _ in range(50):
+                self.assertIn(cause.message("Niall", "Boltaire", "Clank"), options)
+            for template in DEATH_MESSAGES[cause]:
+                self.assertTrue(template.endswith((".", "?", "!")), template)
 
     def test_ordinary_death_without_a_player_sample_is_not_a_failure(self):
         self.pine.read_int32.return_value = 0x104

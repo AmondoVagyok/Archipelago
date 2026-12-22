@@ -23,7 +23,7 @@ class Skins:
     def configure(self, data):
         selected = {}
         for character, skins in SKINS_BY_CHARACTER.items():
-            value = int(data.get(f"{character}_skin", 0))
+            value = int(data.get(f"{character}_skins", 0))
             if character == "ratchet" and value == UNSUPPORTED_RATCHET_SKIN:
                 value = DEFAULT_RATCHET_SKIN
             if value != 0 and value not in skins.values():

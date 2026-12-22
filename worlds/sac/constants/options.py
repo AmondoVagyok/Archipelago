@@ -174,6 +174,14 @@ class StealthTakedownChecksOptions:
     DEFAULT = 0
 
 @dataclass(frozen=True)
+class ClankNanotechChecksOptions:
+    DEFAULT = False
+
+@dataclass(frozen=True)
+class RatchetNanotechChecksOptions:
+    DEFAULT = False
+
+@dataclass(frozen=True)
 class NGPlusOptions:
     RANGE_START = 0
     RANGE_END = 2

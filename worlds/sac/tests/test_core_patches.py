@@ -15,6 +15,7 @@ from worlds.sac.constants import (
     stealth_location_name,
 )
 from worlds.sac.constants.options import QwarkSkinOptions, RatchetSkinOptions
+from worlds.sac.constants.text_box import MULTI_LINE, fit_text
 from worlds.sac.constants.text_colours import TRAP_FLAG
 from worlds.sac.core.iso_helpers import GAME_STATE
 from worlds.sac.core.patches.identity import WrongPatchedGame, layout_code, verify_level
@@ -237,7 +238,7 @@ class StealthTests(unittest.TestCase):
 class SkinsTests(unittest.TestCase):
     def test_config_blocks(self):
         skins = Skins(Mock())
-        skins.configure({"ratchet_skin": RatchetSkinOptions.ROBO_RATCHET, "qwark_skin": QwarkSkinOptions.COWBOY})
+        skins.configure({"ratchet_skins": RatchetSkinOptions.ROBO_RATCHET, "qwark_skins": QwarkSkinOptions.COWBOY})
         self.assertEqual(skins.config_blocks(), [])
         skins.bind(SkinsLayout(config_address=Address(100), actor_path=Address(0), pointer_address=Address(0)))
         (address, data), = skins.config_blocks()
@@ -340,6 +341,15 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(receipt_text("Gadget", "Someone", 0), expected)
         self.assertNotIn(b"\n", death_text("Someone", "fell"))
         self.assertTrue(death_text("Someone", "fell").endswith(SacColours.RED.code + b"fell"))
+
+    def test_long_text_is_truncated_as_a_whole(self):
+        item, sender = "Gadget " * 20, "Someone " * 10
+        text = receipt_text(item, sender, 0)
+        self.assertIn(item.encode(), text)
+        self.assertIn(sender.encode(), text)
+        _, shown = fit_text(MULTI_LINE, text, multiline=True)
+        self.assertTrue(shown.endswith(b"..."))
+        self.assertEqual(shown.count(b"..."), 1)
 
     def test_urgent_first_and_window_stays_open(self):
         iso = Mock()

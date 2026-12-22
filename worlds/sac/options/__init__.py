@@ -12,7 +12,7 @@ from .game_progress import *
 from .skillpoints import *
 
 
-from Options import PerGameCommonOptions
+from Options import OptionGroup, PerGameCommonOptions
 from worlds.sac.constants.options import GoalOptions, SkillPointsOptions
 from dataclasses import dataclass
 
@@ -50,7 +50,6 @@ class SecretAgentClankOptions(PerGameCommonOptions):
     ring_link: RingLink
     ring_link_base_multiplier: RingLinkBaseMultiplier
     trap_link: TrapLink
-    energy_link: EnergyLink
 
     # game progress
     missions: Missions
@@ -181,3 +180,63 @@ SLOT_DATA_OPTIONS = [
     "trap_duration",
 ]
     
+
+
+sac_option_groups = [
+    OptionGroup("SAC Goal Options", [Goal, PickAndMixGoals]),
+    OptionGroup(
+        "SAC Game Options",
+        [
+            Infobots,
+            Operatives,
+            NgPlus,
+            ProgressiveChallengeMode,
+            WeaponExpMultiplier,
+            NanotechMultiplier,
+            BoltMultiplier,
+        ],
+    ),
+    OptionGroup(
+        "SAC Link Options",
+        [
+            DeathLink,
+            DeathLinkAmnesty,
+            RingLink,
+            RingLinkBaseMultiplier,
+            TrapLink,
+        ],
+    ),
+    OptionGroup(
+        "SAC Item Options",
+        [
+            KeycardHunt,
+            ProgressiveWeapons,
+            ProgressiveWrench,
+            StartingWeapons,
+            StartingGadgets,
+            StartingBolts,
+            TrapChance,
+            TrapWeight,
+            TrapDuration,
+        ],
+    ),
+    OptionGroup(
+        "SAC Location Options",
+        [
+            OmniKey,
+            Missions,
+            AllCutscenes,
+            SkillPoints,
+            PickAndMixSkillPoints,
+            RandomSkillPoints,
+            WeaponLevelChecks,
+            ClankNanotechChecks,
+            RatchetNanotechChecks,
+            StealthTakedownChecks,
+            TreehouseRatchetChallenges,
+            KeycardsAndAlienCodes,
+            SendScoutedLocations,
+        ],
+    ),
+    OptionGroup("SAC Cosmetics", [ClankSkin, RatchetSkin, QwarkSkin]),
+]

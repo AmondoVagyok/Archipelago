@@ -4,9 +4,8 @@ from typing import Any
 from CommonClient import logger
 from Utils import async_start
 from worlds.sac.client.commands import SACCommands
-from worlds.sac.client.death_messages import death_message
 from worlds.sac.client.worker import Command, Event
-from worlds.sac.constants.deathlink import MISSION_FAILURE
+from worlds.sac.constants.deathlink import UNKNOWN_OPERATIVE, DeathCause
 
 from .base import ClientFeature
 
@@ -47,10 +46,11 @@ class DeathLinkMixin(ClientFeature):
             return
         # The tracker reports each failed attempt once. A quick retry is a
         # distinct failure even if it happens inside the normal death cooldown.
-        if death["cause"] != MISSION_FAILURE and time.time() - self.last_death_link < 1:
+        cause = DeathCause(death["cause"])
+        if cause != DeathCause.MISSION_FAILURE and time.time() - self.last_death_link < 1:
             return
         planet = self.current_planet or "an unknown planet"
-        message = death_message(self.auth or "Ratchet", planet, death["cause"])
+        message = cause.message(self.auth or "Ratchet", planet, death.get("operative") or UNKNOWN_OPERATIVE)
         async_start(self.send_death(message))
         self._death_notices.append(message)
 

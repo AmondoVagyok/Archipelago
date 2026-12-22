@@ -1,7 +1,7 @@
 """Combine ISO failure events and player states into one death per attempt."""
 from collections.abc import Callable
 
-from worlds.sac.constants.deathlink import MISSION_FAILURE
+from worlds.sac.constants.deathlink import DeathCause
 from worlds.sac.core.patches.mission_failure import MissionFailure
 from worlds.sac.iso_patcher.layouts import MissionFailureLayout
 
@@ -10,7 +10,7 @@ class DeathTracker:
     def __init__(self, pine, player):
         self.player = player
         self.failure = MissionFailure(pine)
-        self.on_death: Callable[[str], None] = lambda cause: None
+        self.on_death: Callable[[DeathCause], None] = lambda cause: None
         self.on_respawn: Callable[[], None] = lambda: None
         self.dead = False
         self.armed = False
@@ -25,7 +25,7 @@ class DeathTracker:
         """A successful remote kill must not bounce back through either detector."""
         self.dead = self.armed = self.remote = True
 
-    def _report(self, cause: str) -> bool:
+    def _report(self, cause: DeathCause) -> bool:
         self.remote = False
         if self.dead:
             return False
@@ -40,8 +40,8 @@ class DeathTracker:
             return False
         return self._latched(cause)
 
-    def _latched(self, cause: str) -> bool:
-        if cause != MISSION_FAILURE and not self.dead:
+    def _latched(self, cause: DeathCause) -> bool:
+        if cause != DeathCause.MISSION_FAILURE and not self.dead:
             sample = self.player.death_state_sample()
             if sample and sample[1]:
                 cause = sample[1]
@@ -57,7 +57,7 @@ class DeathTracker:
             if self.player.state_offset is not None or self.remote:
                 return False
         elif sample[1] is not None:
-            if self.armed or sample[1] == MISSION_FAILURE:
+            if self.armed or sample[1] == DeathCause.MISSION_FAILURE:
                 return self._report(sample[1])
             return False
         elif self.remote:
