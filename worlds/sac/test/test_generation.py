@@ -3,7 +3,11 @@ import unittest
 from typing import ClassVar
 
 from BaseClasses import CollectionState
+from worlds.sac.constants import SACCases, SACRatchetChallengeLocations, SACRatchetWeapons
+from worlds.sac.locations import CASE_REGIONS, SACLocationType
+from worlds.sac.locations.nanotech import RATCHET_NANOTECH_LOCATIONS
 from worlds.sac.options import SLOT_DATA_OPTIONS, SecretAgentClankOptions
+from worlds.sac.rules.rule_helpers import RATCHET_COMBAT_WEAPONS
 from worlds.sac.world import SecretAgentClankWorld
 
 from . import SACTestBase
@@ -70,6 +74,30 @@ class TestClankOnly(SACTestBase):
         "operatives": {"Qwark": 0, "Gadgetbots": 0, "Ratchet": 0, "Special Missions": 0},
         "goal": "defeat_klunk", "stealth_takedown_checks": 2, "trap_chance": 50,
     }
+
+
+class TestRatchetChallengesNeedAWeapon(SACTestBase):
+    options: ClassVar[dict] = {"starting_weapons": 0, "treehouse_ratchet_challenges": True,
+                               "ratchet_nanotech_checks": True}
+
+    @property
+    def case_complete(self):
+        return next(location.name for location in CASE_REGIONS[SACCases.MAX_SECURITY_CELLS].locations
+                    if location.type == SACLocationType.CASE_COMPLETE)
+
+    def test_challenges_missions_and_nanotech_need_a_ratchet_weapon(self):
+        state = CollectionState(self.multiworld)
+        for item in self.multiworld.itempool:
+            if item.player == self.player and item.name not in RATCHET_COMBAT_WEAPONS:
+                state.collect(item, prevent_sweep=True)
+        locations = [self.multiworld.get_location(name, self.player)
+                     for name in (SACRatchetChallengeLocations.MAX_SECURITY_CELLS_KARMIC_BREAKDOWN,
+                                  RATCHET_NANOTECH_LOCATIONS[0].name, self.case_complete)]
+        for location in locations:
+            self.assertFalse(location.can_reach(state), location.name)
+        state.collect(self.world.create_item(SACRatchetWeapons.WALLOPER), prevent_sweep=True)
+        for location in locations:
+            self.assertTrue(location.can_reach(state), location.name)
 
 
 class IdTests(unittest.TestCase):

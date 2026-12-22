@@ -19,6 +19,7 @@ from worlds.sac.constants import (
     SACOperatives,
     SACRatchetWrenchWeapons,
 )
+from worlds.sac.constants.equipment import WEAPONS
 from worlds.sac.constants.options import InfobotsOptions, ProgressiveWrenchOptions
 
 if TYPE_CHECKING:
@@ -153,6 +154,19 @@ class HasProjectileWeapon(Rule[TWorld], game="Secret Agent Clank"):
     def _instantiate(self, world: TWorld) -> Rule.Resolved:
         return HasAny(SACClankWeapons.THROWTIE, SACClankWeapons.LIGHTNINGUMBRELLA,
                       SACClankWeapons.CUFFLINK).resolve(world)
+
+
+RATCHET_COMBAT_WEAPONS: tuple[str, ...] = tuple(
+    weapon.name for weapon in WEAPONS if weapon.operative == SACOperatives.RATCHET)
+
+
+@dataclass
+class HasRatchetWeapon(Rule[TWorld], game="Secret Agent Clank"):
+    """Ratchet has at least one weapon. The wrench, PDA and Bolt Transfer don't count."""
+
+    @override
+    def _instantiate(self, world: TWorld) -> Rule.Resolved:
+        return HasAny(*RATCHET_COMBAT_WEAPONS).resolve(world)
 
 
 def disabled_operatives(world: "SecretAgentClankWorld") -> set[str]:

@@ -182,9 +182,19 @@ SLOT_DATA_OPTIONS = [
 
 
 sac_option_groups = [
-    OptionGroup("SAC Goal Options", [Goal, PickAndMixGoals]),
+    OptionGroup("Goal Options", [Goal, PickAndMixGoals]),
     OptionGroup(
-        "SAC Game Options",
+            "Game Link Options",
+            [
+                DeathLink,
+                DeathLinkAmnesty,
+                RingLink,
+                RingLinkBaseMultiplier,
+                TrapLink,
+            ],
+        ),
+    OptionGroup(
+        "Game Options",
         [
             Infobots,
             Operatives,
@@ -195,18 +205,9 @@ sac_option_groups = [
             BoltMultiplier,
         ],
     ),
+    
     OptionGroup(
-        "SAC Link Options",
-        [
-            DeathLink,
-            DeathLinkAmnesty,
-            RingLink,
-            RingLinkBaseMultiplier,
-            TrapLink,
-        ],
-    ),
-    OptionGroup(
-        "SAC Item Options",
+        "Item",
         [
             KeycardHunt,
             ProgressiveWeapons,
@@ -220,7 +221,7 @@ sac_option_groups = [
         ],
     ),
     OptionGroup(
-        "SAC Location Options",
+        "Location",
         [
             OmniKey,
             Missions,
@@ -237,5 +238,5 @@ sac_option_groups = [
             SendScoutedLocations,
         ],
     ),
-    OptionGroup("SAC Cosmetics", [ClankSkin, RatchetSkin, QwarkSkin]),
+    OptionGroup("Cosmetics", [ClankSkin, RatchetSkin, QwarkSkin]),
 ]

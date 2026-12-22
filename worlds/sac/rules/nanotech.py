@@ -13,7 +13,7 @@ from worlds.sac.constants import (
     SACOperatives,
 )
 
-from .rule_helpers import AtLeast, HasEnemyAccess, region_names
+from .rule_helpers import AtLeast, HasEnemyAccess, HasRatchetWeapon, region_names
 
 NANOTECH_LEVELS_PER_CASE = 10
 """Each Clank case with reachable enemies puts this many more Clank Nanotech levels in logic."""
@@ -54,6 +54,7 @@ class RatchetNanotechRule(Rule[TWorld], game="Secret Agent Clank"):
         cases = [CanReachRegion(case.name) for case in CASES_BY_OPERATIVE[SACOperatives.RATCHET]
                  if case.name in existing]
         rule = AtLeast(min(ratchet_nanotech_cases_required(self.level), len(cases)), *cases) if cases else False_()
+        rule = rule & HasRatchetWeapon()
         if world.options.progressive_challenge_mode and self.level > RATCHET_NG_CAP:
             rule = rule & Has(PROGRESSIVE_CHALLENGE_MODE)
         return rule.resolve(world)

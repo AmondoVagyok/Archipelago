@@ -13,6 +13,8 @@ from worlds.sac.constants import GameState, ResidentLoader
 from worlds.sac.iso_patcher.toolchain import mips as m
 from worlds.sac.iso_patcher.toolchain.asm import jump, packed
 
+from .ship_landing import install_ship_landing, landing_code
+
 SITE_RETURN = ResidentLoader.SIGNATURE_START + 8  # the original "li a0, -1; beq v0, a0, wait"
 ROUTINE_SIZE = 15 * 4  # 14 instructions, then the lease word
 
@@ -46,7 +48,7 @@ def routine_code(routine: int) -> bytes:
     ])
 
 
-def find_routine_space(data: bytes) -> int:
+def find_routine_space(data: bytes, size_needed: int = ROUTINE_SIZE) -> int:
     """Address of linker padding in a loaded, executable part of the ELF for the routine.
 
     Uses the gaps between allocated sections: bytes the game loads but that no
@@ -74,15 +76,15 @@ def find_routine_space(data: bytes) -> int:
         # A gap runs from the end of one section to the next section (or the segment end).
         for (_, section_end), next_start in zip(inside, [*(a for a, _ in inside[1:]), end], strict=True):
             gap_start = (section_end + 7) & ~7
-            if next_start - gap_start >= ROUTINE_SIZE:
+            if next_start - gap_start >= size_needed:
                 file_start = offset + gap_start - start
-                if not any(data[file_start:file_start + ROUTINE_SIZE]):
+                if not any(data[file_start:file_start + size_needed]):
                     return gap_start
     raise ValueError("No free space in the executable for the loader routine")
 
 
 def patch_resident_loader(data: bytes) -> tuple[bytes, int]:
-    """Install the barrier. Returns the patched executable and the routine's address."""
+    """Install the barrier and ship landing hook. Returns the patched executable and the routine's address."""
     if len(data) < 52 or data[:7] != b"\x7fELF\x01\x01\x01":
         raise ValueError("Expected ELF32 little-endian executable")
     phoff = struct.unpack_from("<I", data, 28)[0]
@@ -114,4 +116,7 @@ def patch_resident_loader(data: bytes) -> tuple[bytes, int]:
     result[site:site + len(original)] = site_code(routine)
     start = file_offset(routine, ROUTINE_SIZE)
     result[start:start + ROUTINE_SIZE] = routine_code(routine)
+    code = landing_code()
+    landing = find_routine_space(result, len(code))
+    install_ship_landing(result, file_offset, landing, code)
     return bytes(result), routine

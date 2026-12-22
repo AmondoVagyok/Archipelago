@@ -75,7 +75,7 @@ class DeathLinkMixin(ClientFeature):
 
 
 class DeathLinkCommands(SACCommands):
-    def _cmd_deathlink_mode(self, mode: str = "toggle") -> bool:
-        """Turn DeathLink on or off for this session. /deathlink_mode [toggle|on|off|status]"""
-        return self._toggle("DeathLink", "/deathlink_mode", mode, self.ctx.death_link_enabled,
+    def _cmd_deathlink(self, mode: str = "toggle") -> bool:
+        """Turn DeathLink on or off for this session. /deathlink [toggle|on|off|status]"""
+        return self._toggle("DeathLink", "/deathlink", mode, self.ctx.death_link_enabled,
                             self.ctx.set_death_link)

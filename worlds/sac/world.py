@@ -4,12 +4,13 @@ from typing import Any, ClassVar
 
 from BaseClasses import CollectionState, ItemClassification
 from Options import OptionError
-from rule_builder.rules import Has
+from rule_builder.rules import Has, Rule
 from worlds.AutoWorld import World
 from worlds.sac.constants import (
     ALL_CASES,
     ALL_FILLER,
     CASE_NAME_TO_INFOBOT,
+    CASE_NAME_TO_OPERATIVE,
     CASES_BY_PLANET,
     EQUIPMENT_BY_NAME,
     GADGETS_FROM_WEAPON_TABLE,
@@ -41,9 +42,22 @@ from worlds.sac.items import (
     TRAP_ITEMS,
     WRENCH_ITEMS,
 )
-from worlds.sac.locations import CASE_REGIONS, LOCATION_NAME_TO_ID, LOCATIONS, stealth_case_counts
+from worlds.sac.locations import (
+    CASE_REGIONS,
+    LOCATION_NAME_TO_ID,
+    LOCATIONS,
+    SACLocation,
+    SACLocationType,
+    stealth_case_counts,
+)
 from worlds.sac.options import GOAL_OPERATIVES, SLOT_DATA_OPTIONS, SecretAgentClankOptions
-from worlds.sac.rules import VENDOR_ONLY_ITEM_NAMES, enabled_operatives, region_names, set_entrance_rules
+from worlds.sac.rules import (
+    VENDOR_ONLY_ITEM_NAMES,
+    HasRatchetWeapon,
+    enabled_operatives,
+    region_names,
+    set_entrance_rules,
+)
 from worlds.sac.vendor_logic import export_vendor_rules
 
 from .entities import SACItem, SACProgressiveItem
@@ -63,6 +77,8 @@ except ImportError:
     _DYNAMIC_PINE_SPEC = None
 
 ISO_PATCH_ABI = 1
+RATCHET_CHALLENGE_TYPES = frozenset({SACLocationType.RATCHET_CHALLENGE, SACLocationType.TREEHOUSE_CHALLENGE})
+MISSION_TYPES = frozenset({SACLocationType.MISSION, SACLocationType.CASE_COMPLETE})
 MIN_START_ROOM = 4
 WRENCH_LEVELS = 5
 
@@ -186,9 +202,17 @@ class SecretAgentClankWorld(World):
         locations = {location.name: location for location in self.multiworld.get_locations(self.player)}
         for definition in LOCATIONS:
             location = locations.get(definition.name)
-            rule = definition.resolve_rule(self) if location is not None else None
+            rule = self._location_rule(definition) if location is not None else None
             if rule is not None:
                 self.set_rule(location, rule)
+
+    def _location_rule(self, definition: SACLocation) -> Rule | None:
+        rule = definition.resolve_rule(self)
+        if definition.type in RATCHET_CHALLENGE_TYPES or (
+                definition.type in MISSION_TYPES and definition.case is not None
+                and CASE_NAME_TO_OPERATIVE[definition.case] == SACOperatives.RATCHET):
+            rule = HasRatchetWeapon() if rule is None else rule & HasRatchetWeapon()
+        return rule
 
     def generate_basic(self) -> None:
         if self.using_ut:
@@ -216,7 +240,7 @@ class SecretAgentClankWorld(World):
         for definition in CASE_REGIONS[case.name].locations:
             if definition.name not in existing:
                 continue
-            rule = definition.resolve_rule(self)
+            rule = self._location_rule(definition)
             if rule is None or rule.resolve(self)(state):
                 room += 1
         return room

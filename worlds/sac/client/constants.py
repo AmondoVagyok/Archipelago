@@ -11,4 +11,4 @@ PINE_CONNECT_SETTLE_DELAY_S = 3.0
 RELEASES_API_URL = "https://api.github.com/repos/Panguu/Archipelago-RaCSM/releases"
 RELEASES_PAGE_URL = "https://github.com/Panguu/Archipelago-RaCSM/releases"
 # The APWorld release workflow tags each release "<world folder>-v<major.minor.patch>".
-RELEASE_TAG_PREFIX = "secret_agent_clank-v"
+RELEASE_TAG_PREFIX = "sac-v"
