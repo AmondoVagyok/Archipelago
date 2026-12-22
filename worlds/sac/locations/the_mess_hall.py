@@ -54,16 +54,19 @@ REGION = CaseRegion(
             name=SACMissionLocations.THE_MESS_HALL_COMPLETE,
             index=102,
             type=SACLocationType.CASE_COMPLETE,
+            rule=ProgressiveWrenchRule(),
         ),
         SACLocation(
             name=SACMissionLocations.THE_MESS_HALL_NO_TIME_FOR_SECONDS,
             index=103,
             type=SACLocationType.MISSION,
+            rule=ProgressiveWrenchRule(),
         ),
         SACLocation(
             name=SACMissionLocations.THE_MESS_HALL_THE_LUNCH_MENU_FOREVER,
             index=104,
             type=SACLocationType.MISSION,
+            rule=ProgressiveWrenchRule(),
         ),
         SACLocation(
             name=SACSkillPointLocations.THE_MESS_HALL_EMPTY_THE_WARRENS,

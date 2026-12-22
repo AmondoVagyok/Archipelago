@@ -3,7 +3,13 @@ import unittest
 from typing import ClassVar
 
 from BaseClasses import CollectionState
-from worlds.sac.constants import SACCases, SACRatchetChallengeLocations, SACRatchetWeapons
+from worlds.sac.constants import (
+    PROGRESSIVE_WRENCH,
+    SACCases,
+    SACMissionLocations,
+    SACRatchetChallengeLocations,
+    SACRatchetWeapons,
+)
 from worlds.sac.locations import CASE_REGIONS, SACLocationType
 from worlds.sac.locations.nanotech import RATCHET_NANOTECH_LOCATIONS
 from worlds.sac.options import SLOT_DATA_OPTIONS, SecretAgentClankOptions
@@ -96,6 +102,27 @@ class TestRatchetChallengesNeedAWeapon(SACTestBase):
         for location in locations:
             self.assertFalse(location.can_reach(state), location.name)
         state.collect(self.world.create_item(SACRatchetWeapons.WALLOPER), prevent_sweep=True)
+        for location in locations:
+            self.assertTrue(location.can_reach(state), location.name)
+
+
+class TestMessHallNeedsWrenchAndWeapon(SACTestBase):
+    options: ClassVar[dict] = {"starting_weapons": 0, "progressive_wrench": "all_progressive",
+                               "missions": "all_missions"}
+
+    def test_missions_and_challenges_need_both(self):
+        state = CollectionState(self.multiworld)
+        for item in self.multiworld.itempool:
+            if item.player == self.player and item.name not in {*RATCHET_COMBAT_WEAPONS, PROGRESSIVE_WRENCH}:
+                state.collect(item, prevent_sweep=True)
+        locations = [self.multiworld.get_location(name, self.player)
+                     for name in (SACMissionLocations.THE_MESS_HALL_NO_TIME_FOR_SECONDS,
+                                  SACMissionLocations.THE_MESS_HALL_THE_LUNCH_MENU_FOREVER,
+                                  SACRatchetChallengeLocations.THE_MESS_HALL_NAILS_FOR_BREAKFAST)]
+        for item in (SACRatchetWeapons.WALLOPER, PROGRESSIVE_WRENCH):
+            for location in locations:
+                self.assertFalse(location.can_reach(state), (item, location.name))
+            state.collect(self.world.create_item(item), prevent_sweep=True)
         for location in locations:
             self.assertTrue(location.can_reach(state), location.name)
 
