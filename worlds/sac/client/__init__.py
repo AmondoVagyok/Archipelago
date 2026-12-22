@@ -6,7 +6,7 @@ import colorama
 
 from CommonClient import get_base_parser, gui_enabled, handle_url_arg, server_loop
 from Utils import async_start, init_logging
-from worlds.sac.patcher.launch import prepare_iso, start_game
+from worlds.sac.iso_patcher.launch import prepare_iso, start_game
 
 from .common import tracker_loaded
 from .context import SACCommandProcessor, SACContext

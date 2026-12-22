@@ -6,7 +6,8 @@ from worlds.sac.pypine import Pine
 class TickBatch:
     """Pine with writes held until flush(), as RaC3's write_batcher does, so a tick reaches PCSX2 as one batch write.
 
-    Write through `pine` directly when the game must see a value before the next read.
+    Reads go to PCSX2 at once but see this tick's queued writes. Write through `pine` directly when the game
+    itself must see a value before the next read.
     """
 
     def __init__(self, pine: Pine) -> None:
@@ -19,19 +20,41 @@ class TickBatch:
         return getattr(self.pine, name)
 
     def queue(self, size: int, address: int, data: bytes) -> None:
+        # Re-queue at the end, so the batch keeps write order and a value published last stays last.
+        self.writes.pop((address, size), None)
         self.writes[(address, size)] = data
 
-    def _pending(self, size: int, address: int) -> int | None:
-        data = self.writes.get((address, size))
-        return None if data is None else Pine.from_bytes(data)
+    def _overlay(self, size: int, address: int, value: int) -> int:
+        """`value`, read from PCSX2, with any bytes this tick has queued over it."""
+        data = bytearray(value.to_bytes(size, "little"))
+        for (start, length), chunk in self.writes.items():
+            low, high = max(start, address), min(start + length, address + size)
+            if low < high:
+                data[low - address:high - address] = chunk[low - start:high - start]
+        return int.from_bytes(data, "little")
+
+    def batch_read(self, reads: list[tuple[int, int]]) -> list[int]:
+        values = self.pine.batch_read(reads)
+        if not self.writes:
+            return values
+        return [self._overlay(size, address, value) for (size, address), value in zip(reads, values, strict=True)]
+
+    def batch_read_int8(self, addresses: list[int]) -> list[int]:
+        return self.batch_read([(1, address) for address in addresses])
+
+    def batch_read_int32(self, addresses: list[int]) -> list[int]:
+        return self.batch_read([(4, address) for address in addresses])
 
     def read_int8(self, address: int) -> int:
-        pending = self._pending(1, address)
-        return self.pine.read_int8(address) if pending is None else pending
+        return self.batch_read([(1, address)])[0]
 
     def read_int32(self, address: int) -> int:
-        pending = self._pending(4, address)
-        return self.pine.read_int32(address) if pending is None else pending
+        return self.batch_read([(4, address)])[0]
+
+    def read_bytes(self, address: int, length: int) -> bytes:
+        chunks = Pine._chunks(address, length)
+        values = self.batch_read(chunks)
+        return b"".join(value.to_bytes(size, "little") for (size, _), value in zip(chunks, values, strict=True))
 
     def write_int8(self, address: int, value: int) -> None:
         self.queue(1, address, Pine.to_bytes(value, 1))

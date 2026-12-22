@@ -9,8 +9,8 @@ from worlds.sac.constants.equipment import EQUIPMENT_TABLE
 from worlds.sac.constants.options import GoalOptions, MissionsOptions
 from worlds.sac.core import Core
 from worlds.sac.core.patches.identity import WrongPatchedGame
+from worlds.sac.iso_patcher.release import load_runtime_build
 from worlds.sac.locations import LOCATION_NAME_TO_ID
-from worlds.sac.patcher.release import load_runtime_build
 from worlds.sac.pypine import Pine
 from worlds.sac.vendor_logic import VendorLogic
 
@@ -148,7 +148,7 @@ class GameRuntime:
             except WrongPatchedGame as error:
                 self.connect_error = f"{error}. Boot the patched ISO from your .apsac file."
                 return False
-            self.event(Event.LOG, f"[SAC] Verified patched ISO {self.permanent_build['build_id']}. "
+            self.event(Event.LOG, f"[SAC] Verified patched ISO {self.permanent_build.build_id}. "
                                   "Native patches are installed on disc.")
             self.connected = True
         return True
@@ -208,7 +208,7 @@ class GameRuntime:
 
     def _configure(self, payload):
         identity, data, allowed = payload
-        if data["iso_patch_abi"] != self.permanent_build["abi"]:
+        if data["iso_patch_abi"] != self.permanent_build.abi:
             raise RuntimeError("This seed requires a different SAC ISO patch ABI; update the world and client.")
         changed = identity != self.identity
         if changed and self.identity is not None:
