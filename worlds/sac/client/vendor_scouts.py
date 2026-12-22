@@ -1,0 +1,54 @@
+from dataclasses import dataclass
+
+from worlds.sac.constants import VENDOR_ITEMS, WEAPON_MODS, WEAPONS
+from worlds.sac.core.menu_rewards import CHALLENGES
+
+
+@dataclass(frozen=True)
+class VendorReward:
+    location_id: int
+    item_id: int
+    recipient_slot: int
+    item_name: str
+    recipient_name: str
+    flags: int
+
+    @property
+    def description(self):
+        return f"{self.item_name}\nFor {self.recipient_name}"
+
+
+class VendorScouts:
+    """Which location each vendor row sells, and what scouting found there."""
+
+    def __init__(self, location_ids: dict[str, int]):
+        rows = {
+            **{(0, item.slot): item.location for item in VENDOR_ITEMS},
+            **{(3, mod.mod_id): mod.location for mod in WEAPON_MODS if mod.location},
+            **{(4, weapon.slot): weapon.titan_location for weapon in WEAPONS if weapon.can_titan},
+        }
+        self.locations = {row: location_ids[name] for row, name in rows.items() if name in location_ids}
+        self.location_ids = location_ids
+        self.challenges = {location_ids[name] for name in CHALLENGES.values() if name in location_ids}
+        self.rewards: dict[int, VendorReward] = {}
+
+    def challenge_request(self, server_locations):
+        return {"cmd": "LocationScouts", "locations": sorted(self.challenges.intersection(server_locations)),
+                "create_as_hint": 0}
+
+    def request(self, server_locations, vendor_locations, hint: bool):
+        locations = sorted({self.location_ids[name] for name in vendor_locations if name in self.location_ids}
+                           & set(server_locations))
+        return {"cmd": "LocationScouts", "locations": locations, "create_as_hint": 2 if hint else 0}
+
+    def update(self, items, item_name, player_name):
+        allowed = set(self.locations.values()) | self.challenges
+        for item in items:
+            if item.location in allowed:
+                self.rewards[item.location] = VendorReward(
+                    item.location, item.item, item.player,
+                    item_name(item.item, item.player), player_name(item.player), item.flags)
+
+    def for_row(self, row):
+        key = row.mod_id if row.node_type == 3 else row.weapon_id
+        return self.rewards.get(self.locations.get((row.node_type, key)))
