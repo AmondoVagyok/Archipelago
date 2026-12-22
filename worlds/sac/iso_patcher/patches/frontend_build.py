@@ -5,6 +5,8 @@ from worlds.sac.iso_patcher.toolchain.module_arena import ModuleArena, reserve_a
 from worlds.sac.iso_patcher.toolchain.plan_compiler import compile_native_plan
 from worlds.sac.iso_patcher.toolchain.snr2 import SNR2Module
 
+from .helpdesk import helpdesk_default
+
 RETAIL_BASE = 0x328B00
 # Retail addresses of the starting-case calls this patch redirects.
 CASE_INIT = 0x331700
@@ -26,7 +28,7 @@ def frontend_imports(data, imports):
     return result
 
 
-def prepare_frontend(base, loaded, start, *, identity=b""):
+def prepare_frontend(base, loaded, start, symbols, *, identity=b""):
     arena = ModuleArena(base, loaded, start)
     if identity:
         arena.allocate(identity)
@@ -53,6 +55,7 @@ def prepare_frontend(base, loaded, start, *, identity=b""):
     patches += [Patch(rebase(site) - 4, packed([0x24040001, jump(change, True), 0x24050001]),
                       packed([0x24040001, jump(travel, True), 0x24050001]))
                 for site in CHANGE_LEVEL_CALLS]
+    patches.append(helpdesk_default(symbols))
     for patch in patches:
         offset = patch.address - base
         if loaded[offset:offset + len(patch.original)] != patch.original:
@@ -64,11 +67,11 @@ def compile_frontend(data, imports, *, identity=b"", with_layout=False):
     imports = frontend_imports(data, imports)
     expanded, start = reserve_arena(data, 4096)
     compiled = compile_native_plan(expanded, imports,
-        lambda base, loaded, symbols: prepare_frontend(base, loaded, start, identity=identity)[0], arena_start=start)
+        lambda base, loaded, symbols: prepare_frontend(base, loaded, start, symbols, identity=identity)[0], arena_start=start)
     if not with_layout:
         return compiled
     base = 0x400000
-    loaded, _ = SNR2Module(expanded).relocate(base, imports)
-    _, config = prepare_frontend(base, loaded, start, identity=identity)
+    loaded, symbols = SNR2Module(expanded).relocate(base, imports)
+    _, config = prepare_frontend(base, loaded, start, symbols, identity=identity)
     return compiled, FrontendLayout(size=len(compiled), identity=identity, identity_address=Address(start),
                                     config_address=Address(config - base))

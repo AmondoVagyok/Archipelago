@@ -3,10 +3,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 from worlds.sac.client.worker.batch import TickBatch
-from worlds.sac.constants import ResidentLoader, SACTraps
+from worlds.sac.constants import Gadget, GameState, ResidentLoader, SACTraps
 from worlds.sac.constants.deathlink import DEATH_MESSAGES, DeathCause
 from worlds.sac.constants.text_box import MULTI_LINE, fit_text
 from worlds.sac.core.deathlink import DeathTracker
+from worlds.sac.core.iso_helpers import UNINITIALISED_GRACE_POLLS, IsoHelpers
 from worlds.sac.core.patches.identity import WrongPatchedGame
 from worlds.sac.core.patches.notifications import receipt_text
 from worlds.sac.core.runtime import Runtime
@@ -191,6 +192,42 @@ class TickBatchTests(unittest.TestCase):
         self.batch.flush()
         self.assertEqual([(size, address) for size, address, _ in self.pine.sent[0]], [(4, 4), (1, 0), (4, 0)])
         self.assertEqual(self.pine.read_int32(0), 3)
+
+
+class InventorySyncTests(unittest.TestCase):
+    TABLE, GADGETS, PICKUPS, VENDOR, SLOT = 0x1000, 0x2000, 0x4000, 0x4100, 3
+
+    def setUp(self):
+        self.memory = Memory(0x210000)
+        self.memory.sent = []
+        for address, value in ((GameState.CURRENT_MODULE, 7), (GameState.REQUESTED_MODULE, GameState.NO_PENDING_LOAD),
+                               (GameState.STATE, GameState.GAMEPLAY)):
+            self.memory.write_int32(address, value)
+        hooks = SimpleNamespace(entitlement_table=self.TABLE, gadget_base=self.GADGETS,
+                                tables={"pickup": self.PICKUPS, "vendor": self.VENDOR},
+                                locations={"pickup": {0: "Pickup"}, "vendor": {0: "Bought", 1: "For sale"}})
+        self.iso = IsoHelpers(self.memory, 7, SimpleNamespace(hooks=hooks))
+        self.owned = self.GADGETS + self.SLOT * Gadget.STRIDE + Gadget.OWNED
+
+    def test_restores_owned_gadget_the_game_reset(self):
+        self.memory.data[self.TABLE + self.SLOT] = 2
+        self.memory.data[self.TABLE + Gadget.COUNT] = 1
+        self.assertTrue(self.iso.sync_items({self.SLOT: True}))
+        self.assertEqual(self.memory.read_int32(self.owned), 1)
+
+    def test_applies_the_table_when_init_never_did(self):
+        for _ in range(UNINITIALISED_GRACE_POLLS - 1):
+            self.assertFalse(self.iso.sync_items({self.SLOT: True}))
+        self.assertEqual(self.memory.read_int32(self.owned), 0)
+        self.assertTrue(self.iso.sync_items({self.SLOT: True}))
+        self.assertEqual((self.memory.data[self.TABLE + self.SLOT], self.memory.data[self.TABLE + Gadget.COUNT],
+                          self.memory.read_int32(self.owned)), (2, 1, 1))
+
+    def test_bought_offers_stay_bought_in_every_level(self):
+        self.iso.prepare_level({}, None, {"Bought", "Pickup"})
+        self.assertEqual((self.memory.data[self.PICKUPS], *self.memory.data[self.VENDOR:self.VENDOR + 2]), (1, 2, 1))
+        self.iso.sync_purchases({"Bought", "For sale"})
+        self.assertEqual(self.memory.data[self.VENDOR + 1], 2)
 
 
 class OneHpTrapTests(unittest.TestCase):

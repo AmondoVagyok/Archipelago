@@ -35,6 +35,8 @@ _UNCHECKED = 1
 _COLLECTED = 2
 _TITAN_UNCHECKED = 3
 _OMNI_SOLVED = 1
+# About two seconds of gameplay polls before the client applies an ownership table init never did.
+UNINITIALISED_GRACE_POLLS = 20
 
 
 def _ownership(entitlements: dict[int, bool]) -> bytes:
@@ -58,6 +60,7 @@ class IsoHelpers:
         self.pine = pine
         self.module = module
         self.layout = layout
+        self._uninitialised_polls = 0
 
     def _read(self, reads=()):
         return gameplay_read(self.pine, self.module, reads)
@@ -69,23 +72,37 @@ class IsoHelpers:
         self.pine.write_int32(self.layout.connection_warning.heartbeat, frames)
         return True
 
-    def prepare_level(self, entitlements: dict[int, bool], available: set[str] | None = None) -> None:
+    def prepare_level(self, entitlements: dict[int, bool], available: set[str] | None = None,
+                      checked: set[str] = frozenset()) -> None:
         """Arm the hook tables while the startup barrier holds the level, before anything spawns.
 
-        Every slot with a location starts unchecked; only the game itself marks one collected.
-        Shop slots outside `available` are hidden, as they aren't locations in this world.
+        Every pickup starts unchecked; only the game itself marks one collected. Shop slots start
+        collected when already bought, in any level, or outside `available`, as they aren't locations here.
         """
         hooks = self.layout.hooks
         writes = []
         for kind, slots in hooks.locations.items():
             for slot, name in slots.items():
-                hidden = kind != "pickup" and available is not None and name not in available
-                value = _COLLECTED if hidden else _TITAN_UNCHECKED if kind == "titan" else _UNCHECKED
+                done = kind != "pickup" and (name in checked or (available is not None and name not in available))
+                value = _COLLECTED if done else _TITAN_UNCHECKED if kind == "titan" else _UNCHECKED
                 writes.append((1, hooks.tables[kind] + slot, bytes([value])))
         # The level's init routine applies this table, then sets the byte after it.
         table = _ownership(entitlements) + b"\0"
         writes.extend((1, hooks.entitlement_table + i, table[i:i + 1]) for i in range(len(table)))
         self.pine.batch_write(writes)
+
+    def sync_purchases(self, checked: set[str]) -> None:
+        """Mark shop slots collected once their location is checked, whichever level or player checked it."""
+        hooks = self.layout.hooks
+        slots = [hooks.tables[kind] + slot for kind, entries in hooks.locations.items() if kind != "pickup"
+                 for slot, name in entries.items() if name in checked]
+        values = self._read([(1, address) for address in slots]) if slots else None
+        if values is None:
+            return
+        writes = [(1, address, bytes([_COLLECTED])) for address, value in zip(slots, values, strict=True)
+                  if value != _COLLECTED]
+        if writes:
+            self.pine.batch_write(writes)
 
     def checked_locations(self, omni_location: str | None = None) -> set[str]:
         """Locations the game has marked collected through the ISO hooks.
@@ -106,21 +123,34 @@ class IsoHelpers:
     def sync_items(self, entitlements: dict[int, bool]) -> bool:
         """Match the level's ownership table and live gadget list to what AP has given.
 
-        Returns False until the level's init routine has applied the table.
+        Checks the live owned words too, as the game can reset them after the init routine ran.
+        Returns False until the table is applied; if the init routine never applies it, this does.
         """
         hooks = self.layout.hooks
-        values = self._read([(1, hooks.entitlement_table + i) for i in range(Gadget.COUNT + 1)])
-        if values is None or not values[Gadget.COUNT]:
-            return False
         desired = _ownership(entitlements)
-        changed = [slot for slot in range(Gadget.COUNT) if desired[slot] != values[slot]]
-        writes = [(1, hooks.entitlement_table + slot, desired[slot:slot + 1]) for slot in changed]
+        managed = [slot for slot in range(Gadget.COUNT) if desired[slot]]
+        values = self._read([*((1, hooks.entitlement_table + i) for i in range(Gadget.COUNT + 1)),
+                             *((4, self._owned_address(slot)) for slot in managed)])
+        if values is None:
+            return False
+        table, applied, owned = values[:Gadget.COUNT], values[Gadget.COUNT], values[Gadget.COUNT + 1:]
+        if not applied:
+            self._uninitialised_polls += 1
+            if self._uninitialised_polls < UNINITIALISED_GRACE_POLLS:
+                return False
+        writes = [(1, hooks.entitlement_table + slot, desired[slot:slot + 1])
+                  for slot in range(Gadget.COUNT) if desired[slot] != table[slot]]
+        if not applied:
+            writes.append((1, hooks.entitlement_table + Gadget.COUNT, b"\1"))
         # The init routine's own write: owned = flag - 1, for managed slots only.
-        writes += [(4, hooks.gadget_base + slot * Gadget.STRIDE + Gadget.OWNED,
-                    struct.pack("<I", desired[slot] - 1)) for slot in changed if desired[slot]]
+        writes += [(4, self._owned_address(slot), struct.pack("<I", desired[slot] - 1))
+                   for slot, now in zip(managed, owned, strict=True) if now != desired[slot] - 1]
         if writes:
             self.pine.batch_write(writes)
         return True
+
+    def _owned_address(self, slot: int) -> int:
+        return self.layout.hooks.gadget_base + slot * Gadget.STRIDE + Gadget.OWNED
 
     def mission_completed(self) -> bool:
         """Whether a native-finish case set its completion latch, clearing it so it reports once."""
@@ -168,10 +198,10 @@ class IsoHelpers:
         if values is None:
             return False
         screen, remaining, cooldown, tag = values[:4]
-        # Only the opening effect tags the window, so a tagged one is ours and not a native message.
+        # The renderer holds cooldown while a prompt covers the AP window.
         replacing = 0 < remaining <= replace_within and hud.opening is not None and tag == EFFECT_TAG
-        free = not remaining and not cooldown
-        if screen or not (free or replacing):
+        free = not remaining
+        if screen or cooldown or not (free or replacing):
             return False
         if isinstance(background, SacColours):
             background = values[4]

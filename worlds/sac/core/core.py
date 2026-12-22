@@ -275,7 +275,7 @@ class Core:
         if module == FRONTEND:
             self.runtime.configure_frontend(base)
         else:
-            self.iso.prepare_level(self.entitlements(), self.allowed_locations)
+            self.iso.prepare_level(self.entitlements(), self.allowed_locations, self._checked)
             for address, data in self._config_blocks():
                 self.pine.write_bytes(address, data)
             self.vendor_catalog.sync(self._vendor_cases, self.available_vendor_locations, self.progression.ng_plus)
@@ -357,6 +357,7 @@ class Core:
         self._check_goal()
 
         self.iso.sync_items(self.entitlements())
+        self.iso.sync_purchases(self._checked)
         self.stealth.poll()
         self.vendor_catalog.sync(self._vendor_cases, self.available_vendor_locations, self.progression.ng_plus)
         self.keycards.hunt.sync()

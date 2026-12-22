@@ -12,6 +12,7 @@ from worlds.sac.iso_patcher.toolchain.snr2 import SNR2Module
 
 from .connection_warning import build_connection_warning
 from .credits import prepare_credits
+from .helpdesk import lock_helpdesk
 from .hooks import build_hooks
 from .keycard_hunt import build_keycard_hunt
 from .level_plan import LevelPlan
@@ -38,6 +39,7 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
     plan = LevelPlan(image=ModuleImage(base, loaded), symbols=symbols, module=module, vendor=vendor,
                      arena=ModuleArena(base, loaded, arena_start))
     identity_address = plan.arena.allocate(identity) if identity else base + arena_start
+    plan.patches.extend(lock_helpdesk(symbols))
     build_hooks(plan)
     build_mirrored_levels(plan)
     wrench = build_wrench(plan)
