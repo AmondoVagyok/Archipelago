@@ -9,7 +9,7 @@ from worlds.sac.core.iso_helpers import IsoHelpers
 MESSAGE_FRAMES = 180
 HOLD_FRAMES = 60
 
-ITEM = SacBackgroundColours.WHITE
+ITEM = SacBackgroundColours.LIGHT_BLUE
 HINT = SacBackgroundColours.BLUE
 # DeathLinks and traps, either way. They skip ahead of everything else queued.
 URGENT = SacBackgroundColours.RED
@@ -84,5 +84,5 @@ class ItemNotifications:
             return
         text, background = self.queue[0]
         if self.iso.draw_multiline_textbox(text, MESSAGE_FRAMES + HOLD_FRAMES, background,
-                                           replace_within=HOLD_FRAMES):
+                                           replace_within=HOLD_FRAMES, borders=True):
             self.queue.popleft()

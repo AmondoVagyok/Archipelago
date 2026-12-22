@@ -77,6 +77,9 @@ class PauseScreen:
 class Cheats:
     """The cheat bits live this far into the root the native cheat pointer points at."""
     BITS = 0x8E0
+    MIRRORED_LEVELS = 1 << 3
+    OLD_TIMEY = 1 << 4
+    KAPOW = 1 << 11
 
 
 class Save:

@@ -39,4 +39,14 @@ TRAP_ITEMS: tuple[SACItemData, ...] = (
         index=149,
         classification=ItemClassification.trap,
     ),
+    SACItemData(
+        name=SACTraps.OLD_TIMEY,
+        index=150,
+        classification=ItemClassification.trap,
+    ),
+    SACItemData(
+        name=SACTraps.KAPOW,
+        index=151,
+        classification=ItemClassification.trap,
+    ),
 )

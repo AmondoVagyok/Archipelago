@@ -39,7 +39,6 @@ class RingLinkMixin(ClientFeature):
             self.tags.add(RING_LINK_TAG)
         else:
             self.tags.discard(RING_LINK_TAG)
-        logger.info(f"[SAC] Ring Link {'enabled' if self.ring_link_enabled else 'disabled'}.")
 
     async def set_ring_link(self, enabled: bool) -> None:
         chosen = self.slot_data.get("ring_link", RingLinkOptions.OFF)
@@ -48,6 +47,7 @@ class RingLinkMixin(ClientFeature):
         self._set_ring_link_mode(mode)
         await self._worker.request(Command.UPDATE_SETTINGS, {"ring_link": mode})
         await self._send_tags(old_tags)
+        logger.info(f"[SAC] Ring Link {'enabled' if self.ring_link_enabled else 'disabled'}.")
 
     async def set_ring_link_base(self, base: int) -> None:
         self.ring_link_base = await self._worker.request(Command.UPDATE_SETTINGS, {"ring_link_base_multiplier": base})

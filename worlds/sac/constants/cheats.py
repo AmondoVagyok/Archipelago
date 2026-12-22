@@ -26,6 +26,8 @@ class SACTraps:
     AGENCY_DEBT = "Agency Debt Trap"
     ONE_HP = "One HP Trap"
     DAMAGE = "Damage Trap"
+    OLD_TIMEY = "Old Timey Trap"
+    KAPOW = "Kapow Trap"
 
 
 DEFAULT_TRAP_DURATION = 30
@@ -38,10 +40,12 @@ class Trap:
     link_aliases: tuple[str, ...] = ()
     cheats: tuple[str, ...] = ()
     percent: int | None = None
+    # Lasts for its trap duration like a cheat trap, but the client applies it every tick.
+    held: bool = False
 
     @property
     def timed(self) -> bool:
-        return bool(self.cheats)
+        return bool(self.cheats) or self.held
 
 TRAPS: tuple[Trap, ...] = (
     Trap(name=SACTraps.WEAPON_SWITCHING, link_name="Gadget Shuffle Trap",
@@ -54,8 +58,11 @@ TRAPS: tuple[Trap, ...] = (
          cheats=(SACCheats.BIG_HEADED_CLANK, SACCheats.BIG_HEADED_RATCHET)),
     Trap(name=SACTraps.AGENCY_DEBT, link_name="Market Crash Trap",
          link_aliases=("Player Money Trap", "Expensive Stocks"), percent=8),
-    Trap(name=SACTraps.ONE_HP, link_name="One Hit KO", link_aliases=("One Hit Trap",)),
+    Trap(name=SACTraps.ONE_HP, link_name="One Hit KO", link_aliases=("One Hit Trap",), held=True),
     Trap(name=SACTraps.DAMAGE, link_name="Damage Trap", percent=25),
+    Trap(name=SACTraps.OLD_TIMEY, link_name="Vintage Trap", link_aliases=("Grayscale Trap",),
+         cheats=(SACCheats.OLD_TIMEY,)),
+    Trap(name=SACTraps.KAPOW, link_name=SACTraps.KAPOW, cheats=(SACCheats.KAPOW,)),
 )
 
 TRAPS_BY_NAME: dict[str, Trap] = {trap.name: trap for trap in TRAPS}

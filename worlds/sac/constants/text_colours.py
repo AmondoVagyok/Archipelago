@@ -40,10 +40,11 @@ class SacColours(IntEnum):
 
 
 class SacBackgroundColours(IntEnum):
-    """Dark HUD fills in native 0xAABBGGRR format, with alpha 0x60."""
+    """Dark HUD fills in native 0xAABBGGRR format; the alpha byte sets how see-through the box is."""
 
     RED = 0x60101040
-    BLUE = 0x60201810
+    BLUE = 0x80201810
+    LIGHT_BLUE = 0x80583818
     GREEN = 0x60104010
     ORANGE = 0x60082850
     LIGHT_PURPLE = 0x60502848

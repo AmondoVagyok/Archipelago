@@ -6,7 +6,7 @@ class MissionFailure:
     """Read the level's latch even while the game is requesting a restart.
 
     The failure screen rewrites it every frame. Only the game clears it,
-    on reload or when starting another vehicle challenge.
+    on reload, on Clank reset, or when starting another vehicle challenge.
     """
 
     def __init__(self, pine):

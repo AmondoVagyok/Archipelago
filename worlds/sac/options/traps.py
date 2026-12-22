@@ -20,7 +20,8 @@ class TrapWeight(ItemDict):
 
 class TrapDuration(OptionCounter):
     """How many seconds each trap type stays active once triggered.
-    Gadgetron Debt, One HP and Damage are instant, so they have no duration.
+    One HP keeps the player on 1 HP for its duration; damage can still kill them.
+    Gadgetron Debt and Damage are instant, so they have no duration.
     """
     display_name = "Trap Duration"
     min = TrapDurationOptions.MIN

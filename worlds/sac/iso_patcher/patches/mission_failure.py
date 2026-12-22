@@ -155,6 +155,17 @@ def build_mission_failure(plan: LevelPlan) -> MissionFailureLayout | None:
         plan.patches.append(Patch(site, original[:8], replacement))
         if binding is None:
             binding = site, replacement, entry, code
+    # Checkpoint retries can reuse the module and its latch. Clear both kinds
+    # of failure when Clank resets, after the failure screen has finished.
+    reset = plan.symbols.get("CLANK_Reset__FP6PLAYER")
+    if reset is not None:
+        original = packed([m.addiu(m.SP, m.SP, -0xD0), m.addiu(m.V1, m.ZERO, -2)])
+        if plan.image.read(reset, 8) != original:
+            raise RuntimeError("Native Clank reset entry changed")
+        clear = packed([m.lui(m.V1, m.hi(flag)), m.sw(m.ZERO, m.lo(flag), m.V1)])
+        entry = allocate(clear + resume(original, reset))
+        plan.patches.append(Patch(reset, original, packed([jump(entry), m.NOP])))
+
     _challenge_failures(plan, flag, token)
     _vehicle(plan, flag, token)
     site, replacement, entry, code = binding

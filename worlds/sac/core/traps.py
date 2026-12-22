@@ -5,9 +5,11 @@ from worlds.sac.iso_patcher.layouts import NativeLayout
 
 TRAP_BITS = {
     SACTraps.BIG_HEADED: (1 << 1) | (1 << 2),
-    SACTraps.MIRRORED_LEVELS: 1 << 3,
+    SACTraps.MIRRORED_LEVELS: Cheats.MIRRORED_LEVELS,
     SACTraps.BOLT_CONFUSION: 1 << 5,
     SACTraps.WEAPON_SWITCHING: 1 << 6,
+    SACTraps.OLD_TIMEY: Cheats.OLD_TIMEY,
+    SACTraps.KAPOW: Cheats.KAPOW,
 }
 ALL_TRAP_BITS = 0
 for _bits in TRAP_BITS.values():
@@ -21,6 +23,7 @@ class Traps:
         self.clock = clock
         self.durations = {}
         self.remaining = {}
+        self.held = {}
         self.original = 0
         self.managed = 0
         self.last_tick = None
@@ -57,6 +60,17 @@ class Traps:
         self.last_tick = self.clock()
         return True
 
+    def hold(self, name):
+        """Start or extend a trap that has no cheat bit; the caller applies it while holding() is True."""
+        self.held[name] = self.held.get(name, 0) + self.durations.get(name, DEFAULT_TRAP_DURATION)
+        self.last_tick = self.clock()
+
+    def holding(self, name) -> bool:
+        return name in self.held
+
+    def seconds_left(self, name) -> int:
+        return round(self.held.get(name, 0))
+
     def agency_debt(self):
         """Take the Agency Debt Trap's percent of the player's bolts, rounded down. Returns how many were taken."""
         bolts = self.pine.read_int32(BOLTS)
@@ -73,6 +87,7 @@ class Traps:
         return True
 
     def restore(self):
+        self.held.clear()
         if not self.managed:
             return
         address = self.address()
@@ -91,6 +106,7 @@ class Traps:
             return False
         self.pine.write_int32(address, self.pine.read_int32(address) & ~ALL_TRAP_BITS)
         self.remaining.clear()
+        self.held.clear()
         self.managed = self.original = 0
         self.last_tick = None
         return True
@@ -99,6 +115,7 @@ class Traps:
         now = self.clock()
         elapsed = min(0.5, max(0, now - self.last_tick)) if self.last_tick is not None and playing else 0
         self.last_tick = now if playing else None
+        self.held = {name: seconds - elapsed for name, seconds in self.held.items() if seconds - elapsed > 0}
         if not self.managed:
             return
         address = self.address()

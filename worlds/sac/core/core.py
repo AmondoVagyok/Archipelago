@@ -65,6 +65,8 @@ from .runtime import FRONTEND, Runtime
 from .traps import Traps
 from .xp_fillers import boost_nanotech, boost_weapon, equipped_weapon, owned_weapons
 
+ONE_HP = 1.0
+
 logger = logging.getLogger("CommonClient")
 
 _SETTLED = (GameState.CURRENT_MODULE, GameState.REQUESTED_MODULE, ResidentLoader.STATE, GameState.STATE)
@@ -327,6 +329,9 @@ class Core:
         screen = self.pine.read_int32(self.layout.native.pause_screen)
         self.menu_rewards.tick(screen, self.allowed_locations, self._checked, self.vendor_rewards.scouts)
         self.traps.tick(playing=screen == PauseScreen.GAMEPLAY)
+        if self.traps.holding(SACTraps.ONE_HP):
+            # Only caps health, so enemies can still finish the player off.
+            self.player.lower_health(ONE_HP)
         if self._ratchet_pack_pending:
             self._ratchet_pack_pending = not self.traps.grant_ratchet_pack()
 
@@ -438,9 +443,10 @@ class Core:
             self._log(f"[SAC] Agency Debt Trap! The Agency took {debt:,} bolts.")
             return True
         if name == SACTraps.ONE_HP:
-            if not self.player.lower_health(1.0):
+            if not self.player.lower_health(ONE_HP):
                 return False
-            self._log("[SAC] One HP Trap! You're down to 1 HP.")
+            self.traps.hold(name)
+            self._log(f"[SAC] One HP Trap! You're stuck on 1 HP for {self.traps.seconds_left(name)} seconds.")
             return True
         if name == SACTraps.DAMAGE:
             percent = TRAPS_BY_NAME[SACTraps.DAMAGE].percent

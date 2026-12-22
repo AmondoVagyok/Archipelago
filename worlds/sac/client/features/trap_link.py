@@ -27,12 +27,12 @@ class TrapLinkMixin(ClientFeature):
             self.tags.add(TRAP_LINK_TAG)
         else:
             self.tags.discard(TRAP_LINK_TAG)
-        logger.info(f"[SAC] Trap Link {'enabled' if enabled else 'disabled'}.")
 
     async def set_trap_link(self, enabled: bool) -> None:
         old_tags = set(self.tags)
         self._enable_trap_link(enabled)
         await self._send_tags(old_tags)
+        logger.info(f"[SAC] Trap Link {'enabled' if enabled else 'disabled'}.")
 
     def _trap_link_source(self) -> str:
         return self.player_names.get(self.slot, self.username or "")

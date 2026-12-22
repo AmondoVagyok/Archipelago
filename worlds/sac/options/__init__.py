@@ -145,7 +145,6 @@ SLOT_DATA_OPTIONS = [
     "ring_link",
     "ring_link_base_multiplier",
     "trap_link",
-    "energy_link",
 
     # game progress
     "missions",

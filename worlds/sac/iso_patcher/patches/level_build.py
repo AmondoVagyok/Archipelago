@@ -16,6 +16,7 @@ from .hooks import build_hooks
 from .keycard_hunt import build_keycard_hunt
 from .level_plan import LevelPlan
 from .menu_presentation import build_menus
+from .mirrored_levels import build_mirrored_levels
 from .mission_travel import build_mission_travel
 from .native_layouts import native, one_liner
 from .omni_key import build_omni_key
@@ -38,6 +39,7 @@ def prepare_level(base, loaded, symbols, module, vendor, arena_start, *, identit
                      arena=ModuleArena(base, loaded, arena_start))
     identity_address = plan.arena.allocate(identity) if identity else base + arena_start
     build_hooks(plan)
+    build_mirrored_levels(plan)
     wrench = build_wrench(plan)
     travel = build_mission_travel(plan)
     skins = build_skins(plan)
