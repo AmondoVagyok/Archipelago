@@ -56,6 +56,7 @@ class TickRequest:
     deaths_in: tuple[tuple[str, str], ...] = ()
     death_notices: tuple[str, ...] = ()
     sent_notices: tuple[tuple[str, str, int], ...] = ()
+    hint_notices: tuple[tuple[str, str, str, int], ...] = ()
     scouts: dict | None = None
     menu_status: tuple[frozenset[str], frozenset[str] | None] | None = None
 

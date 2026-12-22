@@ -277,6 +277,8 @@ class GameRuntime:
                 w.notifications.enqueue(item.name, item.sender, item.flags)
         for notice in request.sent_notices:
             w.notifications.enqueue_sent(*notice)
+        for notice in request.hint_notices:
+            w.notifications.enqueue_hint(*notice)
         for message in request.death_notices:
             w.notifications.enqueue_death_sent(message)
         if request.scouts is not None:

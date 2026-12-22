@@ -18,6 +18,7 @@ class ReceivedItemsMixin(ClientFeature):
         self._processed_effects: int | None = None
         self._tick_names: list[str] = []
         self._sent_notices: list[tuple[str, str, int]] = []
+        self._hint_notices: list[tuple[str, str, str, int]] = []
 
     def _on_slot_connected(self, new_slot):
         super()._on_slot_connected(new_slot)
@@ -26,6 +27,7 @@ class ReceivedItemsMixin(ClientFeature):
             self._notify_from = None
             self._notified = 0
             self._sent_notices.clear()
+            self._hint_notices.clear()
 
     async def _on_game_configured(self):
         await super()._on_game_configured()
@@ -43,6 +45,8 @@ class ReceivedItemsMixin(ClientFeature):
             self._notify_from = len(self.items_received)
         elif cmd == "PrintJSON" and args.get("type") == "ItemSend":
             self._queue_sent_notice(args)
+        elif cmd == "PrintJSON" and args.get("type") == "Hint":
+            self._queue_hint_notice(args)
 
     def _queue_sent_notice(self, args) -> None:
         item, receiver = args["item"], args["receiving"]
@@ -51,6 +55,14 @@ class ReceivedItemsMixin(ClientFeature):
             return
         self._sent_notices.append((self.item_names.lookup_in_slot(item.item, receiver),
                                    self.player_names.get(receiver, f"Player {receiver}"), item.flags))
+
+    def _queue_hint_notice(self, args) -> None:
+        item, receiver = args["item"], args["receiving"]
+        if args.get("found") or self.slot not in (item.player, receiver):
+            return
+        self._hint_notices.append((self.item_names.lookup_in_slot(item.item, receiver),
+                                   self.player_names.get(receiver, f"Player {receiver}"),
+                                   self.location_names.lookup_in_slot(item.location, item.player), item.flags))
 
     def _build_tick(self, request):
         super()._build_tick(request)
@@ -63,6 +75,7 @@ class ReceivedItemsMixin(ClientFeature):
             for index, item in enumerate(self.items_received[self._items_sent:], self._items_sent)
         )
         request.sent_notices = tuple(self._sent_notices)
+        request.hint_notices = tuple(self._hint_notices)
         if self._processed_effects is not None:
             request.effects = tuple(name for name in names[self._processed_effects:] if name in EFFECT_ITEMS)
         self._tick_names = names
@@ -72,6 +85,7 @@ class ReceivedItemsMixin(ClientFeature):
         self._items_sent = request.items_from + len(request.items)
         self._notified = max(self._notified, self._items_sent)
         del self._sent_notices[:len(request.sent_notices)]
+        del self._hint_notices[:len(request.hint_notices)]
         if self._processed_effects is not None:
             self._advance_effects(result.effects_applied)
 
