@@ -1,8 +1,7 @@
 """AP text for the selected Case File or challenge, shared by every level."""
 from worlds.sac.constants import (
     CASE_LABELS,
-    CHALLENGE_MISSIONS,
-    COMPLETE_FOR_LAST_MISSION,
+    CHALLENGE_BONUS_LOCATIONS,
     EE_END,
     EE_START,
     RATCHET_CHALLENGES_BY_CASE,
@@ -46,16 +45,6 @@ def case_challenges(case):
 CHALLENGE_CASES = tuple(_DESCRIPTION_BASES)
 CHALLENGES = {base + index: name for case, base in _DESCRIPTION_BASES.items()
               for index, name in enumerate(case_challenges(case))}
-
-
-
-def challenge_mission(name, allowed) -> str | None:
-    """The mission location whose reward the challenge's description shows, if it's in this world."""
-    mission = CHALLENGE_MISSIONS.get(name)
-    if mission is None or mission in allowed:
-        return mission
-    complete = COMPLETE_FOR_LAST_MISSION.get(mission)
-    return complete if complete in allowed else None
 
 
 T = SACLocationType
@@ -151,14 +140,14 @@ def _reward_text(label, reward):
             + SacColours.WHITE.code)
 
 
-def challenge_text(name, reward, checked, mission=None, mission_reward=None) -> bytes:
+def challenge_text(name, reward, checked, bonus=None, bonus_reward=None) -> bytes:
     lines = []
     if reward is not None:
         lines.append(SacColours.GREEN.wrap(b"All Rewards Collected!") if name in checked
                      else _reward_text(b"Reward: ", reward))
-    if mission_reward is not None:
-        lines.append(SacColours.GREEN.wrap(b"Mission Reward Collected!") if mission in checked
-                     else _reward_text(b"Mission Reward: ", mission_reward))
+    if bonus_reward is not None:
+        lines.append(SacColours.GREEN.wrap(b"T-Bolt Collected!") if bonus in checked
+                     else _reward_text(b"T-Bolt: ", bonus_reward))
     return b"\n".join(lines)
 
 
@@ -186,11 +175,11 @@ class MenuRewards:
             return b"", False
         name = CHALLENGES[selected]
         reward = scouts.rewards.get(LOCATION_NAME_TO_ID[name]) if name in allowed else None
-        mission = challenge_mission(name, allowed)
-        mission_reward = scouts.rewards.get(LOCATION_NAME_TO_ID[mission]) if mission is not None else None
-        if reward is None and mission_reward is None:
+        bonus = CHALLENGE_BONUS_LOCATIONS.get(name)
+        bonus_reward = scouts.rewards.get(LOCATION_NAME_TO_ID[bonus]) if bonus in allowed else None
+        if reward is None and bonus_reward is None:
             return b"", False
-        return challenge_text(name, reward, checked, mission, mission_reward), True
+        return challenge_text(name, reward, checked, bonus, bonus_reward), True
 
     def tick(self, screen, allowed, checked, scouts):
         mailbox = self.mailbox

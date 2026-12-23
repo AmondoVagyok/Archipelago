@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from worlds.sac.constants import CASE_MODULES, MENU_MISSION_LOCATIONS, VENDOR_ITEMS, WEAPON_MODS, WEAPONS
+from worlds.sac.constants import CASE_MODULES, CHALLENGE_BONUS_LOCATIONS, VENDOR_ITEMS, WEAPON_MODS, WEAPONS
 from worlds.sac.core.patches.menu_rewards import CHALLENGE_CASES, CHALLENGES, case_challenges
 
 
@@ -30,7 +30,7 @@ class VendorScouts:
         self.locations = {row: location_ids[name] for row, name in rows.items() if name in location_ids}
         self.location_ids = location_ids
         self.challenges = {location_ids[name] for name in CHALLENGES.values() if name in location_ids}
-        self.menu_missions = {location_ids[name] for name in MENU_MISSION_LOCATIONS if name in location_ids}
+        self.bonuses = {location_ids[name] for name in CHALLENGE_BONUS_LOCATIONS.values() if name in location_ids}
         self.challenges_by_module: dict[int, set[int]] = {}
         for case in CHALLENGE_CASES:
             self.challenges_by_module.setdefault(CASE_MODULES[case], set()).update(
@@ -40,7 +40,7 @@ class VendorScouts:
     def challenge_request(self, server_locations):
         """Every reward the challenge menus show, without hinting any of them."""
         return {"cmd": "LocationScouts", "create_as_hint": 0,
-                "locations": sorted((self.challenges | self.menu_missions).intersection(server_locations))}
+                "locations": sorted((self.challenges | self.bonuses).intersection(server_locations))}
 
     def level_hint_request(self, module, server_locations):
         """Hints for the challenges on the loaded level's challenge screen."""
@@ -53,7 +53,7 @@ class VendorScouts:
         return {"cmd": "LocationScouts", "locations": locations, "create_as_hint": 2 if hint else 0}
 
     def update(self, items, item_name, player_name):
-        allowed = set(self.locations.values()) | self.challenges | self.menu_missions
+        allowed = set(self.locations.values()) | self.challenges | self.bonuses
         for item in items:
             if item.location in allowed:
                 self.rewards[item.location] = VendorReward(
