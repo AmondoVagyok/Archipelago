@@ -17,6 +17,7 @@ from .address_maps import (
     ee_pointer,
 )
 from .alien_codes import SACAlienCodeLocations
+from .challenge_missions import CHALLENGE_MISSIONS, COMPLETE_FOR_LAST_MISSION, MENU_MISSION_LOCATIONS
 from .challenge_mode import CHALLENGE_VENDOR_LOCATIONS, PROGRESSIVE_CHALLENGE_MODE
 from .cheats import (
     DEFAULT_TRAP_DURATION,
@@ -173,6 +174,7 @@ __all__ = [
     "CASE_NAME_TO_INFOBOT",
     "CASE_NAME_TO_OPERATIVE",
     "CASE_NAME_TO_PLANET",
+    "CHALLENGE_MISSIONS",
     "CHALLENGE_VENDOR_LOCATIONS",
     "CHAPTER_ENTRIES",
     "CLANK_GADGETS",
@@ -180,6 +182,7 @@ __all__ = [
     "CLANK_NG_CAP",
     "CLANK_SKINS",
     "CLANK_START_NANOTECH",
+    "COMPLETE_FOR_LAST_MISSION",
     "CUTSCENE_FLAGS",
     "DEFAULT_RATCHET_SKIN",
     "DEFAULT_TRAP_DURATION",
@@ -194,6 +197,7 @@ __all__ = [
     "HEARTBEAT_FRAMES",
     "KEYCARD_FLAGS",
     "KEYCARD_ITEMS",
+    "MENU_MISSION_LOCATIONS",
     "MISSION_COMPLETE_NAME",
     "MISSION_CUTSCENE_GATES",
     "MISSION_NAMES",

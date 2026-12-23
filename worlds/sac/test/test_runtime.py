@@ -3,12 +3,21 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 from worlds.sac.client.worker.batch import TickBatch
-from worlds.sac.constants import Gadget, GameState, ResidentLoader, SACTraps
+from worlds.sac.constants import (
+    CHALLENGE_MISSIONS,
+    Gadget,
+    GameState,
+    ResidentLoader,
+    SACMissionLocations,
+    SACRatchetChallengeLocations,
+    SACTraps,
+)
 from worlds.sac.constants.deathlink import DEATH_MESSAGES, DeathCause
 from worlds.sac.constants.text_box import MULTI_LINE, fit_text
 from worlds.sac.core.deathlink import DeathTracker
 from worlds.sac.core.iso_helpers import UNINITIALISED_GRACE_POLLS, IsoHelpers
 from worlds.sac.core.patches.identity import WrongPatchedGame
+from worlds.sac.core.patches.menu_rewards import CHALLENGES, challenge_mission, challenge_text
 from worlds.sac.core.patches.notifications import receipt_text
 from worlds.sac.core.runtime import Runtime
 from worlds.sac.core.traps import Traps
@@ -258,3 +267,23 @@ class NotificationTests(unittest.TestCase):
         _, shown = fit_text(MULTI_LINE, text, multiline=True)
         self.assertTrue(shown.endswith(b"..."))
         self.assertEqual(shown.count(b"..."), 1)
+
+
+class MenuRewardTests(unittest.TestCase):
+    def test_challenges_show_their_mission_reward(self):
+        reward = SimpleNamespace(flags=0, item_name="Walloper", recipient_name="Player")
+        self.assertLessEqual(set(CHALLENGE_MISSIONS), set(CHALLENGES.values()))
+        first, last = (CHALLENGE_MISSIONS[name] for name in (
+            SACRatchetChallengeLocations.THE_MESS_HALL_NAILS_FOR_BREAKFAST,
+            SACRatchetChallengeLocations.THE_MESS_HALL_MEGA_CHALLENGE_CAFETERIA))
+        complete = SACMissionLocations.THE_MESS_HALL_COMPLETE
+        self.assertEqual(challenge_mission(SACRatchetChallengeLocations.THE_MESS_HALL_NAILS_FOR_BREAKFAST,
+                                           {first, last}), first)
+        # Level completion: only the last mission's row has a location, the case's Complete.
+        self.assertIsNone(challenge_mission(SACRatchetChallengeLocations.THE_MESS_HALL_NAILS_FOR_BREAKFAST,
+                                            {complete}))
+        self.assertEqual(challenge_mission(SACRatchetChallengeLocations.THE_MESS_HALL_MEGA_CHALLENGE_CAFETERIA,
+                                           {complete}), complete)
+        text = challenge_text("Challenge", None, {complete}, complete, reward)
+        self.assertIn(b"Mission Reward Collected!", text)
+        self.assertNotIn(b"Reward: ", text)

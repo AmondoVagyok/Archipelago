@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from worlds.sac.constants import VENDOR_ITEMS, WEAPON_MODS, WEAPONS
+from worlds.sac.constants import MENU_MISSION_LOCATIONS, VENDOR_ITEMS, WEAPON_MODS, WEAPONS
 from worlds.sac.core.patches.menu_rewards import CHALLENGES
 
 
@@ -29,7 +29,8 @@ class VendorScouts:
         }
         self.locations = {row: location_ids[name] for row, name in rows.items() if name in location_ids}
         self.location_ids = location_ids
-        self.challenges = {location_ids[name] for name in CHALLENGES.values() if name in location_ids}
+        self.challenges = {location_ids[name] for name in (*CHALLENGES.values(), *MENU_MISSION_LOCATIONS)
+                           if name in location_ids}
         self.rewards: dict[int, VendorReward] = {}
 
     def challenge_request(self, server_locations):
