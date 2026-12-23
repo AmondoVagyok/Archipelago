@@ -1,5 +1,6 @@
 from Utils import async_start
 from worlds.sac.client.vendor_scouts import VendorScouts
+from worlds.sac.constants.options import SendScoutedLocationsOptions
 from worlds.sac.locations import LOCATION_NAME_TO_ID
 
 from .base import ClientFeature
@@ -25,9 +26,13 @@ class VendorScoutMixin(ClientFeature):
     async def _on_game_configured(self):
         await super()._on_game_configured()
         self._rewards_sent = -1
-        request = self.vendor_scouts.challenge_request(self.server_locations)
-        if request["locations"]:
-            async_start(self.send_msgs([request]))
+        requests = self.vendor_scouts.challenge_requests(self.server_locations, hint=self._hints_for(
+            SendScoutedLocationsOptions.CHALLENGE))
+        if requests:
+            async_start(self.send_msgs(requests))
+
+    def _hints_for(self, kind: int) -> bool:
+        return self.slot_data["send_scouted_locations"] in (SendScoutedLocationsOptions.ALL, kind)
 
     def _on_packet(self, cmd, args):
         super()._on_packet(cmd, args)
@@ -50,7 +55,7 @@ class VendorScoutMixin(ClientFeature):
         if self.slot is None or not result.vendor_active:
             return
         scout = self.vendor_scouts.request(self.server_locations, result.vendor_locations,
-                                           hint=bool(self.slot_data["send_scouted_locations"]))
+                                           hint=self._hints_for(SendScoutedLocationsOptions.VENDOR))
         new_ids = [location_id for location_id in scout["locations"] if location_id not in self._scouted]
         if new_ids:
             self._scouted.update(new_ids)

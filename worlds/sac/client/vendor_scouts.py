@@ -29,13 +29,16 @@ class VendorScouts:
         }
         self.locations = {row: location_ids[name] for row, name in rows.items() if name in location_ids}
         self.location_ids = location_ids
-        self.challenges = {location_ids[name] for name in (*CHALLENGES.values(), *MENU_MISSION_LOCATIONS)
-                           if name in location_ids}
+        self.challenges = {location_ids[name] for name in CHALLENGES.values() if name in location_ids}
+        self.menu_missions = {location_ids[name] for name in MENU_MISSION_LOCATIONS if name in location_ids}
         self.rewards: dict[int, VendorReward] = {}
 
-    def challenge_request(self, server_locations):
-        return {"cmd": "LocationScouts", "locations": sorted(self.challenges.intersection(server_locations)),
-                "create_as_hint": 0}
+    def challenge_requests(self, server_locations, hint: bool):
+        """Scouts for the challenge menus. Only the challenges are hinted, not the missions shown with them."""
+        requests = [{"cmd": "LocationScouts", "locations": sorted(ids.intersection(server_locations)),
+                     "create_as_hint": 2 if hinted else 0}
+                    for ids, hinted in ((self.challenges, hint), (self.menu_missions, False))]
+        return [request for request in requests if request["locations"]]
 
     def request(self, server_locations, vendor_locations, hint: bool):
         locations = sorted({self.location_ids[name] for name in vendor_locations if name in self.location_ids}
@@ -43,7 +46,7 @@ class VendorScouts:
         return {"cmd": "LocationScouts", "locations": locations, "create_as_hint": 2 if hint else 0}
 
     def update(self, items, item_name, player_name):
-        allowed = set(self.locations.values()) | self.challenges
+        allowed = set(self.locations.values()) | self.challenges | self.menu_missions
         for item in items:
             if item.location in allowed:
                 self.rewards[item.location] = VendorReward(
