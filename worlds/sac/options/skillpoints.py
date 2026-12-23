@@ -28,7 +28,7 @@ class PickAndMixSkillPoints(OptionCounter):
     min = 0
     max = 1
     valid_keys = list(SKILL_POINTS_BY_NAME)
-    default= dict.fromkeys(valid_keys, 1)
+    default= dict.fromkeys(valid_keys, 0)
 
 class RandomSkillPoints(Range):
     """
