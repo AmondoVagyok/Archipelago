@@ -36,15 +36,16 @@ _DESCRIPTION_BASES = {
 }
 
 
-def _challenges(case):
+def case_challenges(case):
     if case in RATCHET_CHALLENGES_BY_CASE:
         return RATCHET_CHALLENGES_BY_CASE[case]
     return tuple(loc.name for loc in CASE_REGIONS[case].locations
                  if loc.type in (SACLocationType.GADGETBOT_CHALLENGE, SACLocationType.SPECIAL_CHALLENGE))
 
 
+CHALLENGE_CASES = tuple(_DESCRIPTION_BASES)
 CHALLENGES = {base + index: name for case, base in _DESCRIPTION_BASES.items()
-              for index, name in enumerate(_challenges(case))}
+              for index, name in enumerate(case_challenges(case))}
 
 
 

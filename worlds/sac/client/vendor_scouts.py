@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from worlds.sac.constants import MENU_MISSION_LOCATIONS, VENDOR_ITEMS, WEAPON_MODS, WEAPONS
-from worlds.sac.core.patches.menu_rewards import CHALLENGES
+from worlds.sac.constants import CASE_MODULES, MENU_MISSION_LOCATIONS, VENDOR_ITEMS, WEAPON_MODS, WEAPONS
+from worlds.sac.core.patches.menu_rewards import CHALLENGE_CASES, CHALLENGES, case_challenges
 
 
 @dataclass(frozen=True)
@@ -31,14 +31,21 @@ class VendorScouts:
         self.location_ids = location_ids
         self.challenges = {location_ids[name] for name in CHALLENGES.values() if name in location_ids}
         self.menu_missions = {location_ids[name] for name in MENU_MISSION_LOCATIONS if name in location_ids}
+        self.challenges_by_module: dict[int, set[int]] = {}
+        for case in CHALLENGE_CASES:
+            self.challenges_by_module.setdefault(CASE_MODULES[case], set()).update(
+                location_ids[name] for name in case_challenges(case) if name in location_ids)
         self.rewards: dict[int, VendorReward] = {}
 
-    def challenge_requests(self, server_locations, hint: bool):
-        """Scouts for the challenge menus. Only the challenges are hinted, not the missions shown with them."""
-        requests = [{"cmd": "LocationScouts", "locations": sorted(ids.intersection(server_locations)),
-                     "create_as_hint": 2 if hinted else 0}
-                    for ids, hinted in ((self.challenges, hint), (self.menu_missions, False))]
-        return [request for request in requests if request["locations"]]
+    def challenge_request(self, server_locations):
+        """Every reward the challenge menus show, without hinting any of them."""
+        return {"cmd": "LocationScouts", "create_as_hint": 0,
+                "locations": sorted((self.challenges | self.menu_missions).intersection(server_locations))}
+
+    def level_hint_request(self, module, server_locations):
+        """Hints for the challenges on the loaded level's challenge screen."""
+        return {"cmd": "LocationScouts", "create_as_hint": 2,
+                "locations": sorted(self.challenges_by_module.get(module, set()).intersection(server_locations))}
 
     def request(self, server_locations, vendor_locations, hint: bool):
         locations = sorted({self.location_ids[name] for name in vendor_locations if name in self.location_ids}
