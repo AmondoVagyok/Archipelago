@@ -6,6 +6,7 @@ from worlds.sac.constants import (
     SACClankWeapons,
     SACCutsceneLocations,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACPickups,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
@@ -23,7 +24,7 @@ _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.HIGH_ROLLERS_CASINO, (
     SACLocation(
-        name="The Paradis Des Tricheurs Casino (Clank) - High-Rollers Casino: Solve an Omni-Key Puzzle",
+        name=SACOmniKeyPuzzles.HIGH_ROLLERS_CASINO_1,
         index=660,
         type=SACLocationType.OMNI_KEY,
         rule=HasAll(SACClankGadgets.HOLOMONOCLE, SACClankGadgets.OMNIKEY),

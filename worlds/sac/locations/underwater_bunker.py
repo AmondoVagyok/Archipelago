@@ -5,6 +5,7 @@ from worlds.sac.constants import (
     SACClankGadgets,
     SACClankWeapons,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
 )
@@ -19,8 +20,26 @@ _BASE_SHADES = _BASE & Has(SACClankGadgets.THERM_OPTIC_SHADES)
 
 REGION = CaseRegion(SACCases.UNDERWATER_BUNKER, (
     SACLocation(
-        name="Hydrano (Clank) - Underwater Bunker: Solve an Omni-Key Puzzle",
+        name=SACOmniKeyPuzzles.UNDERWATER_BUNKER_1,
         index=664,
+        type=SACLocationType.OMNI_KEY,
+        rule=_BASE,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.UNDERWATER_BUNKER_2,
+        index=678,
+        type=SACLocationType.OMNI_KEY,
+        rule=_BASE,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.UNDERWATER_BUNKER_3,
+        index=679,
+        type=SACLocationType.OMNI_KEY,
+        rule=_BASE,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.UNDERWATER_BUNKER_4,
+        index=680,
         type=SACLocationType.OMNI_KEY,
         rule=_BASE,
     ),

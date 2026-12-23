@@ -335,7 +335,7 @@ class Core:
         if self._ratchet_pack_pending:
             self._ratchet_pack_pending = not self.traps.grant_ratchet_pack()
 
-        omni = OMNI_KEY_BY_MODULE.get(self.module) if self.omni_mode == OmnikeyOptions.LOCATION else None
+        omni = OMNI_KEY_BY_MODULE.get(self.module, ()) if self.omni_mode == OmnikeyOptions.LOCATION else ()
         for name in sorted(self.iso.checked_locations(omni)):
             self._send_once(name)
         if self.iso.mission_completed() and self.module in NATIVE_FINISH_CASES:

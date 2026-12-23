@@ -42,17 +42,17 @@ class SacColours(IntEnum):
 class SacBackgroundColours(IntEnum):
     """Dark HUD fills in native 0xAABBGGRR format; the alpha byte sets how see-through the box is."""
 
-    RED = 0x60101040
-    BLUE = 0x80201810
-    LIGHT_BLUE = 0x80583818
-    GREEN = 0x60104010
-    ORANGE = 0x60082850
-    LIGHT_PURPLE = 0x60502848
-    TEAL = 0x60383808
-    PURPLE = 0x60401040
-    BROWN = 0x600C2038
-    WHITE = 0x60484848
-    YELLOW = 0x60084048
+    RED = 0x90101040
+    BLUE = 0x90201810
+    LIGHT_BLUE = 0x90583818
+    GREEN = 0x90104010
+    ORANGE = 0x90082850
+    LIGHT_PURPLE = 0x90502848
+    TEAL = 0x90383808
+    PURPLE = 0x90401040
+    BROWN = 0x900C2038
+    WHITE = 0x90484848
+    YELLOW = 0x90084048
 
 
 def item_colour(flags: int) -> SacColours:

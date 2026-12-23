@@ -6,6 +6,7 @@ from worlds.sac.constants import (
     SACClankWeapons,
     SACCutsceneLocations,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
     SACVendor,
@@ -26,10 +27,16 @@ _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.GALACTIC_BOLT_RESERVE, (
     SACLocation(
-        name="Fort Sprocket (Clank) - Galactic Bolt Reserve: Solve an Omni-Key Puzzle",
+        name=SACOmniKeyPuzzles.GALACTIC_BOLT_RESERVE_1,
         index=662,
         type=SACLocationType.OMNI_KEY,
         rule=_OMNIKEY,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.GALACTIC_BOLT_RESERVE_2,
+        index=673,
+        type=SACLocationType.OMNI_KEY,
+        rule=_HOLOMONICLE,
     ),
     SACLocation(
         name=SACTitaniumBoltLocations.GALACTIC_BOLT_RESERVE_1,

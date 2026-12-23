@@ -104,17 +104,14 @@ class IsoHelpers:
         if writes:
             self.pine.batch_write(writes)
 
-    def checked_locations(self, omni_location: str | None = None) -> set[str]:
-        """Locations the game has marked collected through the ISO hooks.
-
-        Pass `omni_location` when the Omni-Key puzzle is a check: its lock patch writes 1
-        to the byte after the mode once solved.
-        """
+    def checked_locations(self, omni_locations: tuple[str, ...] = ()) -> set[str]:
+        """Read pickup and shop flags plus one persistent byte per solved lock in this load."""
         hooks = self.layout.hooks
         entries = [(hooks.tables[kind] + slot, _COLLECTED, name) for kind, slots in hooks.locations.items()
                    for slot, name in slots.items()]
-        if omni_location is not None and hooks.omni_address is not None:
-            entries.append((hooks.omni_address + 1, _OMNI_SOLVED, omni_location))
+        if hooks.omni_address is not None:
+            entries.extend((hooks.omni_address + slot, _OMNI_SOLVED, name)
+                           for slot, name in enumerate(omni_locations, 1))
         flags = self._read([(1, address) for address, _, _ in entries]) if entries else None
         if flags is None:
             return set()

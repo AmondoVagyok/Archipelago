@@ -1,4 +1,4 @@
-from worlds.sac.constants import CASE_MODULES
+from worlds.sac.constants import CASE_MODULES, OMNI_KEY_CASES
 
 from .a_fiction_full_of_dollars import REGION as A_FICTION_FULL_OF_DOLLARS
 from .asyanica_rooftops import REGION as ASYANICA_ROOFTOPS
@@ -115,8 +115,10 @@ LOCATIONS: tuple[SACLocation, ...] = (
     *TREEHOUSE_LOCATIONS,
 )
 
-OMNI_KEY_BY_MODULE = {CASE_MODULES[loc.case]: loc.name for loc in CASE_LOCATIONS
-                      if loc.type == SACLocationType.OMNI_KEY}
+OMNI_KEY_BY_MODULE = {
+    CASE_MODULES[case]: tuple(loc.name for loc in CASE_REGIONS[case].locations if loc.type == SACLocationType.OMNI_KEY)
+    for case in OMNI_KEY_CASES
+}
 
 
 def _by_type(*types: SACLocationType) -> dict[str, SACLocation]:

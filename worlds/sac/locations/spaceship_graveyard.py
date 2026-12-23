@@ -6,6 +6,7 @@ from worlds.sac.constants import (
     SACClankWeapons,
     SACCutsceneLocations,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
     SACVendor,
@@ -24,10 +25,34 @@ REGION = CaseRegion(
     SACCases.SPACESHIP_GRAVEYARD,
     (
         SACLocation(
-            name="Spaceship Graveyard (Clank) - Spaceship Graveyard: Solve an Omni-Key Puzzle",
+            name=SACOmniKeyPuzzles.SPACESHIP_GRAVEYARD_1,
             index=663,
             type=SACLocationType.OMNI_KEY,
             rule=_BASE & Has(SACClankGadgets.OMNIKEY),
+        ),
+        SACLocation(
+            name=SACOmniKeyPuzzles.SPACESHIP_GRAVEYARD_2,
+            index=674,
+            type=SACLocationType.OMNI_KEY,
+            rule=_TANGLE,
+        ),
+        SACLocation(
+            name=SACOmniKeyPuzzles.SPACESHIP_GRAVEYARD_3,
+            index=675,
+            type=SACLocationType.OMNI_KEY,
+            rule=_TANGLE,
+        ),
+        SACLocation(
+            name=SACOmniKeyPuzzles.SPACESHIP_GRAVEYARD_4,
+            index=676,
+            type=SACLocationType.OMNI_KEY,
+            rule=_TANGLE,
+        ),
+        SACLocation(
+            name=SACOmniKeyPuzzles.SPACESHIP_GRAVEYARD_5,
+            index=677,
+            type=SACLocationType.OMNI_KEY,
+            rule=_TANGLE,
         ),
         SACLocation(
             name=SACTitaniumBoltLocations.SPACESHIP_GRAVEYARD_1,

@@ -11,7 +11,7 @@ class OmniKey(Choice):
     """
     Options for Omni-Key behavior in the game.
     - OFF: Keeps the normal puzzles.
-    - Location: adds a check for solving the omni-key puzzles.
+    - Location: adds a separate check for each individual Omni-Key puzzle.
     - Skip: automatically opens/completes the omni-key puzzles once clank owns the Omni-Key gadget.
     """
     display_name = "Omni-Key"

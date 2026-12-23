@@ -83,6 +83,7 @@ from .nanotech import (
 )
 from .native_functions import DebugDrawFunctions, NativeFunctions, NativeGlobals
 from .native_modules import CASE_MODULES, OMNI_KEY_CASES, OMNI_KEY_MODULES, VENDOR_MODULES
+from .omni_keys import SACOmniKeyPuzzles
 from .operatives import OPTIONAL_OPERATIVES, SACOperatives
 from .pickups import SACPickups
 from .planets import (
@@ -275,6 +276,7 @@ __all__ = [
     "SACKeycardLocations",
     "SACKeycards",
     "SACMissionLocations",
+    "SACOmniKeyPuzzles",
     "SACOperatives",
     "SACPickups",
     "SACPlanets",

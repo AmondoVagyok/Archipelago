@@ -6,6 +6,7 @@ from worlds.sac.constants import (
     SACClankWeapons,
     SACKeycardLocations,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACPickups,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
@@ -25,8 +26,20 @@ _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.ASYANICA_ROOFTOPS, (
     SACLocation(
-        name="Asyanica (Clank) - Asyanica Rooftops: Solve an Omni-Key Puzzle",
+        name=SACOmniKeyPuzzles.ASYANICA_ROOFTOPS_1,
         index=658,
+        type=SACLocationType.OMNI_KEY,
+        rule=_OMNIKEY,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.ASYANICA_ROOFTOPS_2,
+        index=670,
+        type=SACLocationType.OMNI_KEY,
+        rule=_OMNIKEY,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.ASYANICA_ROOFTOPS_3,
+        index=671,
         type=SACLocationType.OMNI_KEY,
         rule=_OMNIKEY,
     ),

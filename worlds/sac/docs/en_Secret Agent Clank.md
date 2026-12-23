@@ -76,8 +76,9 @@ that operative back on and tells you it did.
   it.
 - **Treehouse Ratchet Challenges:** five more Ratchet challenges once the Treehouse is open. Smorgasbord needs the
   Pork Bomb Gun with its Tasty Pigs mod.
-- **Omni-Key:** keep the puzzles as they are, make solving them a check, or skip them once Clank has the
-  Omni-Key.
+- **Omni-Key** lets you keep the normal puzzles, add a separate check for each of the 18 locks,
+  or skip puzzles once Clank owns the Omni-Key. In Location mode, each lock counts once, in any
+  order. Puzzle numbers identify specific locks and do not change when you revisit a case.
 - **Send Scouted Locations:** vendors and challenges already show you what they're holding. This also sends them
   out as hints for everyone else.
 

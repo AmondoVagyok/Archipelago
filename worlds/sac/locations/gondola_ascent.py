@@ -6,6 +6,7 @@ from worlds.sac.constants import (
     SACClankWeapons,
     SACCutsceneLocations,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
 )
@@ -18,7 +19,7 @@ _OMNIKEY = HasAll(*_BASE_ITEMS, SACClankGadgets.OMNIKEY)
 
 REGION = CaseRegion(SACCases.GONDOLA_ASCENT, (
     SACLocation(
-        name="Rionosis (Clank) - Gondola Ascent: Solve an Omni-Key Puzzle",
+        name=SACOmniKeyPuzzles.GONDOLA_ASCENT_1,
         index=659,
         type=SACLocationType.OMNI_KEY,
         rule=_OMNIKEY,

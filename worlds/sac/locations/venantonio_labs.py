@@ -6,6 +6,7 @@ from worlds.sac.constants import (
     SACClankWeapons,
     SACCutsceneLocations,
     SACMissionLocations,
+    SACOmniKeyPuzzles,
     SACPickups,
     SACSkillPointLocations,
     SACTitaniumBoltLocations,
@@ -28,10 +29,16 @@ _CHALLENGE_VENDOR = _VENDOR & ProgressiveChallengeModeRule()
 
 REGION = CaseRegion(SACCases.VENANTONIO_LABS, (
     SACLocation(
-        name="Venantonio (Clank) - Venantonio Labs: Solve an Omni-Key Puzzle",
+        name=SACOmniKeyPuzzles.VENANTONIO_LABS_1,
         index=661,
         type=SACLocationType.OMNI_KEY,
         rule=_BASE,
+    ),
+    SACLocation(
+        name=SACOmniKeyPuzzles.VENANTONIO_LABS_2,
+        index=672,
+        type=SACLocationType.OMNI_KEY,
+        rule=_FINISH,
     ),
     SACLocation(
         name=SACPickups.VENANTONIO_LABS_BLOWTORCH_BRIEFCASE,
